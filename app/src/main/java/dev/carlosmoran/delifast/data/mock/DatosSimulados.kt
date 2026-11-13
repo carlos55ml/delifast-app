@@ -1,0 +1,118 @@
+package dev.carlosmoran.delifast.data.mock
+
+import dev.carlosmoran.delifast.domain.model.Carta
+import dev.carlosmoran.delifast.domain.model.Categoria
+import dev.carlosmoran.delifast.domain.model.Direccion
+import dev.carlosmoran.delifast.domain.model.Localidad
+import dev.carlosmoran.delifast.domain.model.Negocio
+import dev.carlosmoran.delifast.domain.model.Perfil
+import dev.carlosmoran.delifast.domain.model.Producto
+import dev.carlosmoran.delifast.domain.model.Rol
+
+/**
+ * Datos de ejemplo para usar la app sin backend (API_MOCK=true).
+ * Son los mismos negocios y productos que aparecen en las pantallas de Figma.
+ */
+object DatosSimulados {
+
+    val osuna = Localidad(id = 1, nombre = "Osuna", provincia = "Sevilla")
+
+    val perfil = Perfil(
+        id = "00000000-0000-0000-0000-000000000001",
+        nombre = "Carlos",
+        email = "carlos@delifast.es",
+        telefono = "600 123 456",
+        rol = Rol.CLIENTE,
+    )
+
+    val direcciones = listOf(
+        Direccion(1, "Casa", "C/ Carrera 12, 2ºB", "41640", osuna, "Timbre roto, llamar al móvil", predeterminada = true),
+        Direccion(2, "Trabajo", "Av. de la Constitución 3", "41640", osuna),
+    )
+
+    val hamburgueseria = Negocio(
+        id = 1, nombre = "Hamburguesería Pepe",
+        descripcion = "Hamburguesas caseras con carne de la zona.",
+        direccion = "C/ Sevilla 22", telefono = "955 820 111", localidad = osuna,
+        gastosEnvio = 2.0, pedidoMinimo = 10.0, abierto = true,
+        tipoCocina = "Hamburguesas", valoracion = 4.7, numValoraciones = 320,
+        tiempoEntregaMin = 20, tiempoEntregaMax = 35,
+    )
+    val pizzeria = Negocio(
+        id = 2, nombre = "Pizzería Antonio",
+        descripcion = "Pizzas al horno de leña y pasta fresca.",
+        direccion = "Plaza Mayor 4", telefono = "955 820 222", localidad = osuna,
+        gastosEnvio = 1.5, pedidoMinimo = 12.0, abierto = true,
+        tipoCocina = "Pizzas", valoracion = 4.5, numValoraciones = 210,
+        tiempoEntregaMin = 25, tiempoEntregaMax = 40,
+    )
+    val kebab = Negocio(
+        id = 3, nombre = "Kebab Estambul",
+        descripcion = "Kebab, durum y falafel.",
+        direccion = "C/ Gordillo 9", telefono = "955 820 333", localidad = osuna,
+        gastosEnvio = 1.0, pedidoMinimo = 8.0, abierto = true,
+        tipoCocina = "Kebab", valoracion = 4.3, numValoraciones = 145,
+        tiempoEntregaMin = 15, tiempoEntregaMax = 30,
+    )
+    val bocadilleria = Negocio(
+        id = 4, nombre = "Bocatería El Arco",
+        descripcion = "Bocadillos y montaditos de toda la vida.",
+        direccion = "C/ San Pedro 5", telefono = "955 820 444", localidad = osuna,
+        gastosEnvio = 1.5, pedidoMinimo = 6.0, abierto = false, // cerrado, para ver cómo se pinta
+        tipoCocina = "Bocadillos", valoracion = 4.6, numValoraciones = 98,
+        tiempoEntregaMin = 20, tiempoEntregaMax = 30,
+    )
+
+    val negocios = listOf(hamburgueseria, pizzeria, kebab, bocadilleria)
+
+    // Los id de producto son únicos en toda la app (como en la base de datos).
+    private val cartas: Map<Long, List<Categoria>> = mapOf(
+        1L to listOf(
+            Categoria(1, "Hamburguesas", listOf(
+                Producto(1, "Hamburguesa clásica", "Carne de ternera de la zona a la plancha, queso cheddar, lechuga, tomate y nuestra salsa especial en pan brioche.", 8.5),
+                Producto(2, "Doble bacon", "Doble de ternera, bacon y cheddar", 10.5),
+                Producto(3, "Pollo crujiente", "Pollo empanado, lechuga y salsa de miel", 9.0),
+                Producto(4, "Vegetal", "Hamburguesa de garbanzos, rúcula y tomate", 8.0, disponible = false),
+            )),
+            Categoria(2, "Patatas", listOf(
+                Producto(5, "Patatas clásicas", "Patatas fritas caseras", 3.0),
+                Producto(6, "Patatas con queso y bacon", "Con salsa de queso y bacon crujiente", 4.5),
+            )),
+            Categoria(3, "Bebidas", listOf(
+                Producto(7, "Refresco", "Lata de 33 cl", 1.8),
+                Producto(8, "Agua", "Botella de 50 cl", 1.2),
+            )),
+        ),
+        2L to listOf(
+            Categoria(4, "Pizzas", listOf(
+                Producto(10, "Margarita", "Tomate, mozzarella y albahaca", 9.0),
+                Producto(11, "Barbacoa", "Carne picada, bacon, cebolla y salsa barbacoa", 11.5),
+                Producto(12, "Cuatro quesos", "Mozzarella, gorgonzola, parmesano y cabra", 11.0),
+            )),
+            Categoria(5, "Pasta", listOf(
+                Producto(13, "Espaguetis carbonara", "Con huevo, panceta y parmesano", 9.5),
+            )),
+        ),
+        3L to listOf(
+            Categoria(6, "Kebab", listOf(
+                Producto(20, "Kebab de pollo", "Pan de pita, pollo, ensalada y salsa de yogur", 6.0),
+                Producto(21, "Durum mixto", "Pollo y ternera enrollado en tortilla", 7.0),
+                Producto(22, "Falafel", "6 unidades con hummus", 5.5),
+            )),
+        ),
+        4L to listOf(
+            Categoria(7, "Bocadillos", listOf(
+                Producto(30, "Serranito", "Lomo, jamón, pimiento frito y tomate", 5.5),
+                Producto(31, "Pepito de ternera", "Con alioli", 5.0),
+            )),
+        ),
+    )
+
+    fun carta(negocioId: Long): Carta {
+        val negocio = negocios.first { it.id == negocioId }
+        return Carta(negocio, cartas[negocioId].orEmpty())
+    }
+
+    fun producto(productoId: Long): Producto =
+        cartas.values.flatten().flatMap { it.productos }.first { it.id == productoId }
+}

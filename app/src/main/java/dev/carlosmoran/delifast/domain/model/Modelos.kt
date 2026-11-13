@@ -1,0 +1,148 @@
+package dev.carlosmoran.delifast.domain.model
+
+import kotlinx.serialization.Serializable
+
+// Modelos de datos de la app. Son "data class": clases que solo guardan datos
+// y que Kotlin dota de equals(), toString() y copy() automáticamente.
+//
+// Llevan @Serializable porque son también lo que viaja en JSON con la API
+// (los nombres de campo coinciden con el contrato: camelCase).
+// Se basan en las tablas de la migración V1 del backend.
+
+@Serializable
+enum class Rol { CLIENTE, NEGOCIO, REPARTIDOR, ADMINISTRADOR }
+
+@Serializable
+data class Localidad(
+    val id: Long,
+    val nombre: String,
+    val provincia: String,
+)
+
+/** GET /me (ya existe en el contrato). */
+@Serializable
+data class Perfil(
+    val id: String,
+    val nombre: String,
+    val email: String,
+    val telefono: String? = null,
+    val rol: Rol,
+)
+
+@Serializable
+data class Direccion(
+    val id: Long,
+    val alias: String,              // "Casa", "Trabajo"...
+    val calle: String,
+    val codigoPostal: String,
+    val localidad: Localidad,
+    val indicaciones: String? = null,
+    val predeterminada: Boolean = false,
+) {
+    /** Texto de una línea para mostrar o copiar en el pedido. */
+    val textoCompleto: String get() = "$calle, $codigoPostal ${localidad.nombre}"
+}
+
+/** Un negocio tal y como lo ve el cliente en la lista (RF-05). */
+@Serializable
+data class Negocio(
+    val id: Long,
+    val nombre: String,
+    val descripcion: String? = null,
+    val direccion: String,
+    val telefono: String,
+    val localidad: Localidad,
+    val logoUrl: String? = null,
+    val gastosEnvio: Double,
+    val pedidoMinimo: Double,
+    /** Si ahora mismo acepta pedidos (horario + interruptor del negocio). */
+    val abierto: Boolean,
+    // Campos que salen en Figma pero NO están en la V1. Son opcionales: si el
+    // backend no los manda, la app simplemente no los pinta.
+    val tipoCocina: String? = null,          // "Hamburguesas", "Pizzas"... (chips de Inicio)
+    val valoracion: Double? = null,          // 4,7
+    val numValoraciones: Int? = null,        // (320)
+    val tiempoEntregaMin: Int? = null,       // 20
+    val tiempoEntregaMax: Int? = null,       // 35
+)
+
+@Serializable
+data class Producto(
+    val id: Long,
+    val nombre: String,
+    val descripcion: String? = null,
+    val precio: Double,
+    val fotoUrl: String? = null,
+    /** false = agotado (RF-06): se ve pero no se puede añadir. */
+    val disponible: Boolean = true,
+)
+
+@Serializable
+data class Categoria(
+    val id: Long,
+    val nombre: String,
+    val productos: List<Producto>,
+)
+
+/** La carta completa de un negocio, ya agrupada por categorías (RF-06). */
+@Serializable
+data class Carta(
+    val negocio: Negocio,
+    val categorias: List<Categoria>,
+)
+
+@Serializable
+enum class MetodoPago { EFECTIVO, TARJETA }
+
+@Serializable
+enum class EstadoPedido { RECIBIDO, EN_PREPARACION, LISTO, EN_REPARTO, ENTREGADO, RECHAZADO, CANCELADO }
+
+@Serializable
+data class LineaPedido(
+    val productoId: Long?,
+    val nombreProducto: String,
+    val precioUnitario: Double,
+    val cantidad: Int,
+)
+
+@Serializable
+data class CambioEstado(
+    val estado: EstadoPedido,
+    val fecha: String, // ISO 8601, p. ej. "2026-11-06T13:10:00Z"
+)
+
+@Serializable
+data class NegocioResumen(val id: Long, val nombre: String)
+
+@Serializable
+data class Pedido(
+    val id: Long,
+    val codigo: String,                 // "DF-001048"
+    val negocio: NegocioResumen,
+    val estado: EstadoPedido,
+    val metodoPago: MetodoPago,
+    val nota: String? = null,
+    val direccionEntrega: String,
+    val subtotal: Double,
+    val gastosEnvio: Double,
+    val total: Double,
+    val tiempoEstimadoMin: Int? = null,
+    val motivoRechazo: String? = null,
+    val fechaCreacion: String,
+    val lineas: List<LineaPedido>,
+    /** Cambios de estado en orden (tabla cambios_estado), para la pantalla de seguimiento. */
+    val historial: List<CambioEstado> = emptyList(),
+)
+
+/** Lo que la app envía para crear un pedido (POST /pedidos). El backend recalcula precios y total. */
+@Serializable
+data class NuevoPedido(
+    val negocioId: Long,
+    val direccionId: Long,
+    val metodoPago: MetodoPago,
+    val nota: String? = null,
+    val lineas: List<NuevaLinea>,
+)
+
+@Serializable
+data class NuevaLinea(val productoId: Long, val cantidad: Int)
