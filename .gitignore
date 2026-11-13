@@ -1,0 +1,24 @@
+# Gradle
+.gradle/
+build/
+/local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+
+# Firmas y secretos
+*.jks
+*.keystore
+google-services.json
+
+# Sistema
+.DS_Store
+*.log
+
+# Configuración local con claves (Supabase, etc.)
+secrets.properties
