@@ -1,6 +1,10 @@
 package dev.carlosmoran.delifast.ui.negocio
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -117,71 +121,83 @@ private fun ContenidoCarta(
     // La categoría "activa" es la que está arriba del todo ahora mismo.
     val categoriaVisible = inicioCategoria.indexOfLast { it <= lista.firstVisibleItemIndex }.coerceAtLeast(0)
 
-    LazyColumn(
-        state = lista,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-    ) {
-        item {
-            ImagenRemota(
-                url = negocio.logoUrl,
-                descripcion = negocio.nombre,
-                forma = RoundedCornerShape(0.dp),
-                modifier = Modifier.fillMaxWidth().height(240.dp),
-            )
-        }
-        item {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
-                Text(negocio.nombre, style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(8.dp))
-                MetaNegocio(negocio)
-                Spacer(Modifier.height(8.dp))
-                val minimo = if (negocio.pedidoMinimo > 0) " Pedido mínimo ${negocio.pedidoMinimo.comoEuros()}." else ""
-                Text(
-                    (negocio.descripcion ?: "") + minimo,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = lista,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            item {
+                ImagenRemota(
+                    url = negocio.logoUrl,
+                    descripcion = negocio.nombre,
+                    forma = RoundedCornerShape(0.dp),
+                    modifier = Modifier.fillMaxWidth().height(240.dp),
                 )
-                if (!negocio.abierto) {
+            }
+            item {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) {
+                    Text(negocio.nombre, style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(8.dp))
+                    MetaNegocio(negocio)
+                    Spacer(Modifier.height(8.dp))
+                    val minimo = if (negocio.pedidoMinimo > 0) " Pedido mínimo ${negocio.pedidoMinimo.comoEuros()}." else ""
                     Text(
-                        "Ahora está cerrado: puedes ver la carta, pero no pedir.",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        (negocio.descripcion ?: "") + minimo,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!negocio.abierto) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Ahora está cerrado: puedes ver la carta, pero no pedir.",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(carta.categorias.size) { i ->
+                        ChipDeliFast(
+                            texto = carta.categorias[i].nombre,
+                            seleccionado = i == categoriaVisible,
+                            onClick = { ambito.launch { lista.animateScrollToItem(inicioCategoria[i]) } },
+                        )
+                    }
+                }
+            }
+            carta.categorias.forEach { categoria ->
+                item(key = "cat-${categoria.id}") {
+                    Text(
+                        categoria.nombre,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
+                    )
+                }
+                items(categoria.productos, key = { it.id }) { producto ->
+                    TarjetaProducto(
+                        producto = producto,
+                        onClick = { onProducto(producto) },
+                        onAnadir = { onAnadir(producto) },
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
                     )
                 }
             }
         }
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(carta.categorias.size) { i ->
-                    ChipDeliFast(
-                        texto = carta.categorias[i].nombre,
-                        seleccionado = i == categoriaVisible,
-                        onClick = { ambito.launch { lista.animateScrollToItem(inicioCategoria[i]) } },
-                    )
-                }
-            }
-        }
-        carta.categorias.forEach { categoria ->
-            item(key = "cat-${categoria.id}") {
-                Text(
-                    categoria.nombre,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
-                )
-            }
-            items(categoria.productos, key = { it.id }) { producto ->
-                TarjetaProducto(
-                    producto = producto,
-                    onClick = { onProducto(producto) },
-                    onAnadir = { onAnadir(producto) },
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
-                )
-            }
+        // Al bajar, la foto desaparece: pintamos un fondo detrás de la barra de estado
+        // para que el texto no se mezcle con la hora y la batería.
+        if (lista.firstVisibleItemIndex > 0) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(MaterialTheme.colorScheme.background)
+            )
         }
     }
 }

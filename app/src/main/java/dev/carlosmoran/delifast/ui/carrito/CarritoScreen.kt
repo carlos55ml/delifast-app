@@ -164,7 +164,7 @@ private fun TarjetaLinea(linea: LineaCarrito, onMenos: () -> Unit, onMas: () -> 
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ImagenRemota(linea.producto.fotoUrl, linea.producto.nombre, Modifier.size(80.dp))
+            ImagenRemota(linea.producto.fotoUrl, linea.producto.nombre, Modifier.size(64.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(linea.producto.nombre, style = MaterialTheme.typography.titleSmall)
@@ -175,7 +175,7 @@ private fun TarjetaLinea(linea: LineaCarrito, onMenos: () -> Unit, onMas: () -> 
                 Text(linea.importe.comoEuros(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             }
             // minimo = 0: bajar de 1 quita el producto del carrito.
-            SelectorCantidad(linea.cantidad, onMenos = onMenos, onMas = onMas, minimo = 0)
+            SelectorCantidad(linea.cantidad, onMenos = onMenos, onMas = onMas, minimo = 0, compacto = true)
         }
     }
 }

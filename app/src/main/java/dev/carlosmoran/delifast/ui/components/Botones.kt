@@ -49,9 +49,9 @@ fun BotonPrincipal(
     Box(
         modifier = modifier
             .height(52.dp)
+            .alpha(if (habilitado) 1f else 0.5f) // desactivado = todo el botón medio transparente
             .clip(forma)
             .background(DegradadoMarca)
-            .alpha(if (habilitado) 1f else 0.5f)
             .clickable(enabled = habilitado && !cargando, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -148,17 +148,19 @@ fun SelectorCantidad(
     onMas: () -> Unit,
     modifier: Modifier = Modifier,
     minimo: Int = 1,
+    compacto: Boolean = false, // versión más pequeña para las tarjetas del carrito
 ) {
     val colores = MaterialTheme.colorScheme
+    val boton = if (compacto) 30.dp else 36.dp
     Row(
         modifier = modifier
             .border(1.dp, colores.outline, RoundedCornerShape(50))
-            .padding(6.dp),
+            .padding(if (compacto) 4.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(boton)
                 .clip(CircleShape)
                 .background(colores.background)
                 .clickable(enabled = cantidad > minimo, role = Role.Button, onClick = onMenos),
@@ -169,8 +171,8 @@ fun SelectorCantidad(
         Text(
             cantidad.toString(),
             style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(horizontal = 14.dp),
+            modifier = Modifier.padding(horizontal = if (compacto) 10.dp else 14.dp),
         )
-        BotonMas(onClick = onMas, descripcion = "Añadir uno")
+        BotonMas(onClick = onMas, descripcion = "Añadir uno", tamano = boton)
     }
 }
