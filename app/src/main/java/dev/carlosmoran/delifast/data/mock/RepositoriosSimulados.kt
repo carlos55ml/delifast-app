@@ -4,8 +4,11 @@ import dev.carlosmoran.delifast.data.repository.NegociosRepository
 import dev.carlosmoran.delifast.data.repository.PedidosRepository
 import dev.carlosmoran.delifast.data.repository.PerfilRepository
 import dev.carlosmoran.delifast.domain.model.CambioEstado
+import dev.carlosmoran.delifast.domain.model.DatosDireccion
+import dev.carlosmoran.delifast.domain.model.Direccion
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
 import dev.carlosmoran.delifast.domain.model.LineaPedido
+import dev.carlosmoran.delifast.domain.model.Negocio
 import dev.carlosmoran.delifast.domain.model.NegocioResumen
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import dev.carlosmoran.delifast.domain.model.Pedido
@@ -17,20 +20,86 @@ import kotlin.math.roundToLong
 
 // Implementaciones simuladas: misma interfaz que las de la API, pero con datos en memoria.
 // El delay() imita lo que tarda la red, para ver los indicadores de carga.
+// Las reglas son las mismas que aplica el backend (contrato v0.8.0), para que la app
+// se comporte igual con el simulador que con la API real.
 
 private const val ESPERA_RED = 400L
 
+/**
+ * Error de una regla de negocio (lo que en la API real es un 400, 404 o 422).
+ * Su mensaje es el que verá el usuario, igual que el "detail" del backend.
+ */
+class ErrorSimulado(mensaje: String) : Exception(mensaje)
+
 class NegociosSimuladoRepository : NegociosRepository {
+    /** Como el backend: solo la localidad pedida (si se indica), abiertos primero y luego por nombre. */
     override suspend fun listarNegocios(localidadId: Long?) =
-        DatosSimulados.negocios.also { delay(ESPERA_RED) }
+        DatosSimulados.negocios
+            .filter { localidadId == null || it.localidad.id == localidadId }
+            .sortedWith(compareByDescending<Negocio> { it.abierto }.thenBy { it.nombre })
+            .also { delay(ESPERA_RED) }
 
     override suspend fun obtenerCarta(negocioId: Long) =
-        DatosSimulados.carta(negocioId).also { delay(ESPERA_RED) }
+        (DatosSimulados.carta(negocioId) ?: throw ErrorSimulado("No se ha encontrado el local."))
+            .also { delay(ESPERA_RED) }
 }
 
 class PerfilSimuladoRepository : PerfilRepository {
+    private val direcciones = DatosSimulados.direcciones
+    private var siguienteId = 100L
+
     override suspend fun obtenerPerfil() = DatosSimulados.perfil.also { delay(ESPERA_RED) }
-    override suspend fun listarDirecciones() = DatosSimulados.direcciones.also { delay(ESPERA_RED) }
+
+    override suspend fun listarDirecciones(): List<Direccion> {
+        delay(ESPERA_RED)
+        return direcciones.toList()
+    }
+
+    override suspend fun crearDireccion(datos: DatosDireccion): Direccion {
+        delay(ESPERA_RED)
+        validar(datos)
+        // La primera dirección siempre queda como predeterminada.
+        val nueva = datos.aDireccion(siguienteId++, predeterminada = datos.predeterminada || direcciones.isEmpty())
+        if (nueva.predeterminada) desmarcarPredeterminada()
+        direcciones.add(nueva)
+        return nueva
+    }
+
+    override suspend fun editarDireccion(id: Long, datos: DatosDireccion): Direccion {
+        delay(ESPERA_RED)
+        validar(datos)
+        val posicion = direcciones.indexOfFirst { it.id == id }
+        if (posicion < 0) throw ErrorSimulado("No se ha encontrado la dirección.")
+        val editada = datos.aDireccion(id, predeterminada = datos.predeterminada || direcciones[posicion].predeterminada)
+        if (editada.predeterminada) desmarcarPredeterminada()
+        direcciones[posicion] = editada
+        return editada
+    }
+
+    override suspend fun borrarDireccion(id: Long) {
+        delay(ESPERA_RED)
+        if (!direcciones.removeIf { it.id == id }) throw ErrorSimulado("No se ha encontrado la dirección.")
+    }
+
+    /** Mismas validaciones que DatosDireccion en el contrato (400 en la API real). */
+    private fun validar(datos: DatosDireccion) {
+        when {
+            datos.alias.isBlank() || datos.alias.length > 40 -> throw ErrorSimulado("alias: entre 1 y 40 caracteres")
+            datos.calle.isBlank() || datos.calle.length > 200 -> throw ErrorSimulado("calle: entre 1 y 200 caracteres")
+            !datos.codigoPostal.matches(Regex("\\d{5}")) -> throw ErrorSimulado("codigoPostal: deben ser 5 dígitos")
+            (datos.indicaciones?.length ?: 0) > 200 -> throw ErrorSimulado("indicaciones: máximo 200 caracteres")
+        }
+    }
+
+    private fun desmarcarPredeterminada() {
+        direcciones.replaceAll { it.copy(predeterminada = false) }
+    }
+
+    private fun DatosDireccion.aDireccion(id: Long, predeterminada: Boolean): Direccion {
+        val localidad = if (localidadId == DatosSimulados.osuna.id) DatosSimulados.osuna
+        else throw ErrorSimulado("No se ha encontrado la localidad.")
+        return Direccion(id, alias.trim(), calle.trim(), codigoPostal, localidad, indicaciones?.trim()?.ifBlank { null }, predeterminada)
+    }
 }
 
 class PedidosSimuladoRepository : PedidosRepository {
@@ -41,14 +110,38 @@ class PedidosSimuladoRepository : PedidosRepository {
 
     override suspend fun crearPedido(pedido: NuevoPedido): Pedido {
         delay(ESPERA_RED)
-        val negocio = DatosSimulados.negocios.first { it.id == pedido.negocioId }
-        val direccion = DatosSimulados.direcciones.first { it.id == pedido.direccionId }
-        val lineas = pedido.lineas.map {
-            val producto = DatosSimulados.producto(it.productoId)
-            LineaPedido(producto.id, producto.nombre, producto.precio, it.cantidad)
+        // --- Las mismas comprobaciones que hace el backend en POST /pedidos ---
+        val carta = DatosSimulados.carta(pedido.negocioId) ?: throw ErrorSimulado("No se ha encontrado el local.")
+        val negocio = carta.negocio
+        if (!negocio.abierto) throw ErrorSimulado("${negocio.nombre} está cerrado ahora mismo.")
+        if (DatosSimulados.perfil.telefono.isNullOrBlank()) {
+            throw ErrorSimulado("Añade un teléfono a tu perfil para que el repartidor pueda llamarte.")
         }
-        // Igual que hará el backend: el total se calcula en el servidor, no se fía del móvil.
+        val direccion = DatosSimulados.direcciones.find { it.id == pedido.direccionId }
+            ?: throw ErrorSimulado("La dirección de entrega no es tuya.")
+        if (direccion.localidad.id != negocio.localidad.id) {
+            throw ErrorSimulado("${negocio.nombre} no reparte en ${direccion.localidad.nombre}.")
+        }
+
+        // Las líneas repetidas del mismo producto se suman (máx. 50 unidades por producto).
+        val productosCarta = carta.categorias.flatMap { it.productos }
+        val lineas = pedido.lineas
+            .groupBy { it.productoId }
+            .map { (productoId, repetidas) ->
+                val producto = productosCarta.find { it.id == productoId }
+                    ?: throw ErrorSimulado("Un producto ya no está en la carta.")
+                if (!producto.disponible) throw ErrorSimulado("${producto.nombre} está agotado.")
+                val cantidad = repetidas.sumOf { it.cantidad }
+                if (cantidad > 50) throw ErrorSimulado("Máximo 50 unidades de ${producto.nombre}.")
+                LineaPedido(producto.id, producto.nombre, producto.precio, cantidad)
+            }
+
+        // El total se calcula aquí (en la API real, en el servidor): no se fía del móvil.
         val subtotal = lineas.sumOf { (it.precioUnitario * it.cantidad * 100).roundToLong() } / 100.0
+        if (subtotal < negocio.pedidoMinimo) {
+            throw ErrorSimulado("El pedido mínimo de ${negocio.nombre} es de %.2f €.".format(negocio.pedidoMinimo).replace('.', ','))
+        }
+
         val ahora = Instant.now().toString()
         val nuevo = Pedido(
             id = siguienteId,
@@ -61,7 +154,9 @@ class PedidosSimuladoRepository : PedidosRepository {
             subtotal = subtotal,
             gastosEnvio = negocio.gastosEnvio,
             total = subtotal + negocio.gastosEnvio,
-            tiempoEstimadoMin = negocio.tiempoEntregaMax,
+            // Hasta que el negocio acepta el pedido no hay tiempo estimado; el simulador
+            // lo pone al pasar a "Preparando", como hará el backend al aceptar.
+            tiempoEstimadoMin = null,
             fechaCreacion = ahora,
             lineas = lineas,
             historial = listOf(CambioEstado(EstadoPedido.RECIBIDO, ahora)),
@@ -84,18 +179,22 @@ class PedidosSimuladoRepository : PedidosRepository {
         val pasos = listOf(
             EstadoPedido.RECIBIDO,
             EstadoPedido.EN_PREPARACION,
+            EstadoPedido.LISTO,
             EstadoPedido.EN_REPARTO,
             EstadoPedido.ENTREGADO,
         )
-        var pedido = pedidos.firstOrNull { it.id == pedidoId } ?: error("Pedido no encontrado")
+        var pedido = pedidos.firstOrNull { it.id == pedidoId } ?: throw ErrorSimulado("No se ha encontrado el pedido.")
         emit(pedido)
         var indice = pasos.indexOf(pedido.estado)
         while (indice in 0 until pasos.lastIndex) {
             delay(8_000)
             indice++
+            val estado = pasos[indice]
             pedido = pedido.copy(
-                estado = pasos[indice],
-                historial = pedido.historial + CambioEstado(pasos[indice], Instant.now().toString()),
+                estado = estado,
+                // Al aceptar (pasar a preparación) el negocio indica los minutos de entrega.
+                tiempoEstimadoMin = if (estado == EstadoPedido.EN_PREPARACION) 30 else pedido.tiempoEstimadoMin,
+                historial = pedido.historial + CambioEstado(estado, Instant.now().toString()),
             )
             // Guardamos el cambio para que el historial también lo vea.
             val posicion = pedidos.indexOfFirst { it.id == pedidoId }

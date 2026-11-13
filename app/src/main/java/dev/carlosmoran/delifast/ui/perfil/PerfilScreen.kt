@@ -111,7 +111,6 @@ fun PerfilScreen(viewModel: PerfilViewModel = hiltViewModel()) {
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Texto(direccion.textoCompleto)
-                        direccion.indicaciones?.let { Texto(it) }
                     }
                 }
                 OutlinedButton(onClick = viewModel::cerrarSesion, modifier = Modifier.fillMaxWidth()) {

@@ -7,6 +7,7 @@ import dev.carlosmoran.delifast.data.auth.AuthRepository
 import dev.carlosmoran.delifast.data.auth.EstadoSesion
 import dev.carlosmoran.delifast.data.remote.mensajeParaUsuario
 import dev.carlosmoran.delifast.data.repository.NegociosRepository
+import dev.carlosmoran.delifast.data.repository.PerfilRepository
 import dev.carlosmoran.delifast.domain.model.Negocio
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ data class InicioUiState(
 @HiltViewModel
 class InicioViewModel @Inject constructor(
     private val negociosRepository: NegociosRepository,
+    private val perfilRepository: PerfilRepository,
     auth: AuthRepository,
 ) : ViewModel() {
 
@@ -59,8 +61,12 @@ class InicioViewModel @Inject constructor(
         viewModelScope.launch {
             _estado.update { it.copy(cargando = true, error = null) }
             try {
-                // TODO: pasar la localidad de la dirección predeterminada del cliente (issue Perfil).
-                val negocios = negociosRepository.listarNegocios(localidadId = null)
+                // RF-05: solo los negocios de la localidad del cliente, que sacamos de su
+                // dirección predeterminada. Si aún no tiene direcciones, se ven todos.
+                val localidadId = runCatching { perfilRepository.listarDirecciones() }
+                    .getOrNull()
+                    ?.let { direcciones -> (direcciones.find { it.predeterminada } ?: direcciones.firstOrNull())?.localidad?.id }
+                val negocios = negociosRepository.listarNegocios(localidadId)
                 _estado.update { it.copy(cargando = false, negocios = negocios) }
             } catch (e: Exception) {
                 _estado.update { it.copy(cargando = false, error = e.mensajeParaUsuario()) }

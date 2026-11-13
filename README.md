@@ -48,8 +48,8 @@ controla con `secrets.properties` en la raíz (copiar de `secrets.properties.exa
 
 En modo simulado, al hacer un pedido el seguimiento avanza solo de estado cada 8 segundos.
 
-Los endpoints de cliente que la app espera y que aún no están en el contrato están en
-[`docs/api-cliente.md`](docs/api-cliente.md).
+La app sigue el contrato `DeliFast_Backend/docs/api/openapi.yaml` (v0.8.0). Los endpoints que usa
+y las reglas que copia el simulador están en [`docs/api-cliente.md`](docs/api-cliente.md).
 
 ## Estructura
 

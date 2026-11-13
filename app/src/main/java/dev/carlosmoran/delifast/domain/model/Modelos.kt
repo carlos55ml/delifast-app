@@ -2,7 +2,8 @@ package dev.carlosmoran.delifast.domain.model
 
 import kotlinx.serialization.Serializable
 
-// Modelos de datos de la app. Son "data class": clases que solo guardan datos
+// Modelos de datos de la app. Siguen el contrato openapi.yaml v0.8.0 del backend
+// (DeliFast_Backend/docs/api/openapi.yaml): NegocioCliente, CartaCliente, PedidoCliente... Son "data class": clases que solo guardan datos
 // y que Kotlin dota de equals(), toString() y copy() automáticamente.
 //
 // Llevan @Serializable porque son también lo que viaja en JSON con la API
@@ -29,6 +30,18 @@ data class Perfil(
     val rol: Rol,
 )
 
+/** Lo que la app envía para crear o editar una dirección (POST/PUT /me/direcciones). */
+@Serializable
+data class DatosDireccion(
+    val alias: String,              // máx. 40
+    val calle: String,              // máx. 200
+    val codigoPostal: String,       // 5 dígitos
+    val localidadId: Long,
+    val indicaciones: String? = null,
+    /** true la marca como predeterminada y desmarca la anterior. */
+    val predeterminada: Boolean = false,
+)
+
 @Serializable
 data class Direccion(
     val id: Long,
@@ -39,11 +52,12 @@ data class Direccion(
     val indicaciones: String? = null,
     val predeterminada: Boolean = false,
 ) {
-    /** Texto de una línea para mostrar o copiar en el pedido. */
-    val textoCompleto: String get() = "$calle, $codigoPostal ${localidad.nombre}"
+    /** Texto de una línea, con el mismo formato que copia el backend en el pedido. */
+    val textoCompleto: String
+        get() = "$calle, $codigoPostal ${localidad.nombre}" + (indicaciones?.let { " ($it)" } ?: "")
 }
 
-/** Un negocio tal y como lo ve el cliente en la lista (RF-05). */
+/** Un negocio tal y como lo ve el cliente en la lista (RF-05). Contrato: NegocioCliente. */
 @Serializable
 data class Negocio(
     val id: Long,
@@ -57,8 +71,9 @@ data class Negocio(
     val pedidoMinimo: Double,
     /** Si ahora mismo acepta pedidos (horario + interruptor del negocio). */
     val abierto: Boolean,
-    // Campos que salen en Figma pero NO están en la V1. Son opcionales: si el
-    // backend no los manda, la app simplemente no los pinta.
+    // Campos que salen en Figma pero NO están en la base de datos ni en el contrato.
+    // Son opcionales: el backend no los manda y la app no los pinta. Solo los
+    // rellena el simulador, para que se parezca a Figma.
     val tipoCocina: String? = null,          // "Hamburguesas", "Pizzas"... (chips de Inicio)
     val valoracion: Double? = null,          // 4,7
     val numValoraciones: Int? = null,        // (320)
@@ -84,7 +99,7 @@ data class Categoria(
     val productos: List<Producto>,
 )
 
-/** La carta completa de un negocio, ya agrupada por categorías (RF-06). */
+/** La carta completa de un negocio, ya agrupada por categorías (RF-06). Contrato: CartaCliente (sin categorías vacías). */
 @Serializable
 data class Carta(
     val negocio: Negocio,
@@ -99,7 +114,8 @@ enum class EstadoPedido { RECIBIDO, EN_PREPARACION, LISTO, EN_REPARTO, ENTREGADO
 
 @Serializable
 data class LineaPedido(
-    val productoId: Long?,
+    /** Nulo si el producto se borró después de hacer el pedido. */
+    val productoId: Long? = null,
     val nombreProducto: String,
     val precioUnitario: Double,
     val cantidad: Int,

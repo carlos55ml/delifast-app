@@ -3,10 +3,12 @@ package dev.carlosmoran.delifast.data.remote
 import dev.carlosmoran.delifast.data.repository.NegociosRepository
 import dev.carlosmoran.delifast.data.repository.PedidosRepository
 import dev.carlosmoran.delifast.data.repository.PerfilRepository
+import dev.carlosmoran.delifast.domain.model.DatosDireccion
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import dev.carlosmoran.delifast.domain.model.Pedido
 import kotlinx.coroutines.delay
+import retrofit2.HttpException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -20,6 +22,14 @@ class ApiNegociosRepository(private val api: DeliFastApi) : NegociosRepository {
 class ApiPerfilRepository(private val api: DeliFastApi) : PerfilRepository {
     override suspend fun obtenerPerfil() = api.obtenerPerfil()
     override suspend fun listarDirecciones() = api.listarDirecciones()
+    override suspend fun crearDireccion(datos: DatosDireccion) = api.crearDireccion(datos)
+    override suspend fun editarDireccion(id: Long, datos: DatosDireccion) = api.editarDireccion(id, datos)
+
+    override suspend fun borrarDireccion(id: Long) {
+        val respuesta = api.borrarDireccion(id)
+        // Con Response<Unit> Retrofit no lanza error solo: lo lanzamos nosotros si no fue 2xx.
+        if (!respuesta.isSuccessful) throw HttpException(respuesta)
+    }
 }
 
 class ApiPedidosRepository(private val api: DeliFastApi) : PedidosRepository {

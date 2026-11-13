@@ -1,6 +1,7 @@
 package dev.carlosmoran.delifast.data.repository
 
 import dev.carlosmoran.delifast.domain.model.Carta
+import dev.carlosmoran.delifast.domain.model.DatosDireccion
 import dev.carlosmoran.delifast.domain.model.Direccion
 import dev.carlosmoran.delifast.domain.model.Negocio
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
@@ -28,6 +29,9 @@ interface NegociosRepository {
 interface PerfilRepository {
     suspend fun obtenerPerfil(): Perfil
     suspend fun listarDirecciones(): List<Direccion>
+    suspend fun crearDireccion(datos: DatosDireccion): Direccion
+    suspend fun editarDireccion(id: Long, datos: DatosDireccion): Direccion
+    suspend fun borrarDireccion(id: Long)
 }
 
 interface PedidosRepository {

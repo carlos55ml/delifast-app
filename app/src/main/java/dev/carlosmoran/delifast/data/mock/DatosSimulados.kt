@@ -25,7 +25,8 @@ object DatosSimulados {
         rol = Rol.CLIENTE,
     )
 
-    val direcciones = listOf(
+    /** Direcciones del cliente. Es mutable porque el simulador permite crear, editar y borrar. */
+    val direcciones = mutableListOf(
         Direccion(1, "Casa", "C/ Carrera 12, 2ºB", "41640", osuna, "Timbre roto, llamar al móvil", predeterminada = true),
         Direccion(2, "Trabajo", "Av. de la Constitución 3", "41640", osuna),
     )
@@ -108,9 +109,10 @@ object DatosSimulados {
         ),
     )
 
-    fun carta(negocioId: Long): Carta {
-        val negocio = negocios.first { it.id == negocioId }
-        return Carta(negocio, cartas[negocioId].orEmpty())
+    /** Carta del negocio. Como el backend, quita las categorías sin productos. null si no existe. */
+    fun carta(negocioId: Long): Carta? {
+        val negocio = negocios.find { it.id == negocioId } ?: return null
+        return Carta(negocio, cartas[negocioId].orEmpty().filter { it.productos.isNotEmpty() })
     }
 
     fun producto(productoId: Long): Producto =

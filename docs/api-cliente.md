@@ -1,46 +1,39 @@
-# Endpoints que necesita la app de cliente
+# API que usa la app de cliente
 
-El contrato REST compartido está en `DeliFast_Web/docs/api/openapi.yaml`. Hoy solo cubre la zona
-de administración más `/me` y `/localidades`. La app de cliente necesita además los endpoints de
-abajo. Mientras no existan, la app funciona con datos simulados (`API_MOCK=true`).
+El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.8.0**), que es la fuente de
+verdad. La app lo sigue en `data/remote/DeliFastApi.kt` y los modelos en `domain/model/Modelos.kt`.
 
-Esta es la **propuesta** que sigue la app (`data/remote/DeliFastApi.kt`); cuando se pase al
-`openapi.yaml` se pueden ajustar nombres y la app se cambia en un solo sitio.
+| Método | Ruta | Sesión | Esquema | RF |
+|---|---|---|---|---|
+| GET | `/me` | sí | `Perfil` | RF-04 |
+| GET | `/localidades` | no | `Localidad[]` | RF-01 |
+| GET | `/negocios?localidadId=` | no | `NegocioCliente[]` (abiertos primero) | RF-05 |
+| GET | `/negocios/{id}/carta` | no | `CartaCliente` (sin categorías vacías) | RF-06 |
+| GET/POST | `/me/direcciones` | sí | `Direccion[]` / `DatosDireccion` → `Direccion` | RF-04 |
+| PUT/DELETE | `/me/direcciones/{id}` | sí | `DatosDireccion` → `Direccion` / 204 | RF-04 |
+| POST | `/pedidos` | sí | `NuevoPedido` → `PedidoCliente` (201) | RF-08 |
+| GET | `/pedidos` | sí | `PedidoCliente[]` | RF-10 |
+| GET | `/pedidos/{id}` | sí | `PedidoCliente` con `historial` | RF-09 |
 
-Todos con `Authorization: Bearer <JWT de Supabase>` y rol `CLIENTE`. JSON en camelCase,
-importes con 2 decimales y fechas ISO 8601, como el resto del contrato.
+## Reglas que también aplica el simulador
 
-| Método | Ruta | Devuelve | RF |
-|---|---|---|---|
-| GET | `/negocios?localidadId={id}` | `Negocio[]` activos de la localidad, con `abierto` | RF-05 |
-| GET | `/negocios/{id}/carta` | `Carta` = `{ negocio, categorias: [{ id, nombre, productos[] }] }` ordenadas | RF-06 |
-| GET | `/me/direcciones` | `Direccion[]` del cliente | RF-04 |
-| POST | `/pedidos` | Crea el pedido y devuelve `Pedido` (201) | RF-08 |
-| GET | `/pedidos` | `Pedido[]` del cliente, del más reciente al más antiguo | RF-10 |
-| GET | `/pedidos/{id}` | `Pedido` con `historial` de cambios de estado | RF-09 |
+`data/mock/RepositoriosSimulados.kt` copia las reglas del backend para que la app se comporte
+igual sin API (y tiene tests en `PedidosSimuladoTest`):
 
-## Esquemas (resumen)
+- `POST /pedidos` → 422 si el local está cerrado, el pedido no llega al mínimo, un producto está
+  agotado o no es de la carta, la dirección no es del cliente o es de otra localidad, o el cliente
+  no tiene teléfono en su perfil. Las líneas repetidas se suman (máx. 50 unidades). El backend
+  calcula precios y totales y copia la dirección como `calle, CP Localidad (indicaciones)`.
+- `tiempoEstimadoMin` es nulo hasta que el negocio acepta el pedido.
+- `lineas[].productoId` puede ser nulo si el producto se borró después.
+- `DatosDireccion`: alias 1-40, calle 1-200, código postal de 5 dígitos, indicaciones hasta 200.
 
-Los tipos exactos están en `app/src/main/java/dev/carlosmoran/delifast/domain/model/Modelos.kt`.
+## Diferencias con Figma
 
-- **Negocio**: `id, nombre, descripcion?, direccion, telefono, localidad, logoUrl?, gastosEnvio,
-  pedidoMinimo, abierto`. Opcionales que salen en Figma pero no están en la V1:
-  `tipoCocina?, valoracion?, numValoraciones?, tiempoEntregaMin?, tiempoEntregaMax?`. Si no se
-  mandan, la app no los pinta.
-- **Producto**: `id, nombre, descripcion?, precio, fotoUrl?, disponible` (los inactivos no se envían).
-- **Direccion**: `id, alias, calle, codigoPostal, localidad, indicaciones?, predeterminada`.
-- **NuevoPedido** (cuerpo del POST): `negocioId, direccionId, metodoPago (EFECTIVO|TARJETA), nota?,
-  lineas: [{ productoId, cantidad }]`. El backend calcula precios, subtotal, envío y total; copia la
-  dirección y el teléfono del cliente. Errores 422 esperables: local cerrado, por debajo del mínimo,
-  producto agotado, dirección de otra localidad.
-- **Pedido**: `id, codigo, negocio { id, nombre }, estado, metodoPago, nota?, direccionEntrega,
-  subtotal, gastosEnvio, total, tiempoEstimadoMin?, motivoRechazo?, fechaCreacion,
-  lineas: [{ productoId?, nombreProducto, precioUnitario, cantidad }],
-  historial: [{ estado, fecha }]`.
-
-## Notas
-
-- La pantalla de producto de Figma tiene "Nota para el local" por producto, pero la tabla `pedidos`
-  tiene una sola `nota`. La app las junta en una ("Hamburguesa clásica: sin cebolla").
+- Figma muestra tipo de cocina (chips de Inicio), valoración y tiempo de entrega, que no están en
+  la base de datos ni en el contrato. En el modelo son opcionales: con la API real no se pintan; el
+  simulador sí los rellena.
+- La pantalla de producto tiene "Nota para el local" por producto, pero el pedido tiene una sola
+  `nota`. La app las junta ("Hamburguesa clásica: sin cebolla").
 - El seguimiento consulta `GET /pedidos/{id}` cada 10 s. Cuando se monte Supabase Realtime
   (issue #7) se cambia `ApiPedidosRepository.seguirPedido` sin tocar la pantalla.
