@@ -1,0 +1,24 @@
+package dev.carlosmoran.delifast.ui.navigation
+
+import kotlinx.serialization.Serializable
+
+// Cada pantalla de la app es una "ruta". Con Navigation Compose las rutas son
+// clases @Serializable: si la pantalla necesita datos (el id del negocio...) se
+// pasan como propiedades y el compilador comprueba que no falte ninguno.
+//
+// "data object" = pantalla sin parámetros. "data class" = pantalla con parámetros.
+
+@Serializable data object RutaSplash
+@Serializable data object RutaLogin
+@Serializable data object RutaRegistro
+@Serializable data object RutaRecuperar
+
+// Pestañas de la barra inferior
+@Serializable data object RutaInicio
+@Serializable data object RutaPedidos
+@Serializable data object RutaCarrito
+@Serializable data object RutaPerfil
+
+@Serializable data class RutaNegocio(val negocioId: Long)
+@Serializable data class RutaProducto(val negocioId: Long, val productoId: Long)
+@Serializable data class RutaSeguimiento(val pedidoId: Long)
