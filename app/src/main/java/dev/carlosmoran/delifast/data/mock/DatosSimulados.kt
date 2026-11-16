@@ -16,6 +16,8 @@ import dev.carlosmoran.delifast.domain.model.Rol
 object DatosSimulados {
 
     val osuna = Localidad(id = 1, nombre = "Osuna", provincia = "Sevilla")
+    val estepa = Localidad(id = 2, nombre = "Estepa", provincia = "Sevilla") // sin negocios aún
+    val localidades = listOf(estepa, osuna) // ordenadas por nombre, como GET /localidades
 
     val perfil = Perfil(
         id = "00000000-0000-0000-0000-000000000001",

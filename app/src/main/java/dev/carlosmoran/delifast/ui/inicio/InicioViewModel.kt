@@ -74,6 +74,8 @@ class InicioViewModel @Inject constructor(
         }
     }
 
+    fun verTodos() = _estado.update { it.copy(busqueda = "", categoriaSeleccionada = null) }
+
     fun onBusqueda(texto: String) = _estado.update { it.copy(busqueda = texto) }
 
     /** Pulsar un chip lo selecciona; pulsarlo otra vez lo quita. */

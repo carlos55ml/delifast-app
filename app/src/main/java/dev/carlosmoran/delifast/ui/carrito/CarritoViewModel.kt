@@ -45,7 +45,7 @@ data class CarritoUiState(
             carrito.negocio?.abierto == false -> "El local está cerrado ahora mismo"
             carrito.faltaParaMinimo > 0 ->
                 "Pedido mínimo: te faltan %.2f €".format(carrito.faltaParaMinimo).replace('.', ',')
-            direccion == null -> "Añade una dirección de entrega en tu perfil"
+            direccion == null -> "Añade una dirección de entrega con «+ Nueva»"
             else -> null
         }
 }
@@ -65,16 +65,21 @@ class CarritoViewModel @Inject constructor(
         combine(carritoRepository.carrito, formulario) { carrito, form -> CarritoUiState(carrito, form) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CarritoUiState())
 
-    init {
-        cargarDirecciones()
-    }
-
-    private fun cargarDirecciones() {
+    /**
+     * Carga las direcciones del cliente. La pantalla la llama cada vez que aparece,
+     * así se ve la dirección recién creada al volver del formulario.
+     */
+    fun cargarDirecciones() {
         viewModelScope.launch {
             try {
                 val direcciones = perfilRepository.listarDirecciones()
-                val predeterminada = direcciones.find { it.predeterminada } ?: direcciones.firstOrNull()
-                formulario.update { it.copy(direcciones = direcciones, direccionId = predeterminada?.id) }
+                formulario.update { actual ->
+                    // Si la elegida sigue existiendo se mantiene; si no, la predeterminada.
+                    val elegida = direcciones.find { it.id == actual.direccionId }
+                        ?: direcciones.find { it.predeterminada }
+                        ?: direcciones.firstOrNull()
+                    actual.copy(direcciones = direcciones, direccionId = elegida?.id)
+                }
             } catch (e: Exception) {
                 formulario.update { it.copy(error = e.mensajeParaUsuario()) }
             }

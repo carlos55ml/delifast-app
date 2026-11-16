@@ -3,6 +3,7 @@ package dev.carlosmoran.delifast.data.repository
 import dev.carlosmoran.delifast.domain.model.Carta
 import dev.carlosmoran.delifast.domain.model.DatosDireccion
 import dev.carlosmoran.delifast.domain.model.Direccion
+import dev.carlosmoran.delifast.domain.model.Localidad
 import dev.carlosmoran.delifast.domain.model.Negocio
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import dev.carlosmoran.delifast.domain.model.Pedido
@@ -28,6 +29,9 @@ interface NegociosRepository {
 
 interface PerfilRepository {
     suspend fun obtenerPerfil(): Perfil
+
+    /** Localidades donde opera DeliFast, para el desplegable del formulario de dirección. */
+    suspend fun listarLocalidades(): List<Localidad>
     suspend fun listarDirecciones(): List<Direccion>
     suspend fun crearDireccion(datos: DatosDireccion): Direccion
     suspend fun editarDireccion(id: Long, datos: DatosDireccion): Direccion

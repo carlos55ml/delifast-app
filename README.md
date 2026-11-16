@@ -68,7 +68,7 @@ app/src/main/java/dev/carlosmoran/delifast/
     ├── theme/               colores, tipografías (Poppins/Inter) y formas de Figma
     ├── components/          piezas reutilizables: botón degradado, chips, tarjetas, estados...
     ├── navigation/          rutas, barra inferior y NavHost (flujo de Figma)
-    └── splash/ auth/ inicio/ negocio/ producto/ carrito/ seguimiento/ pedidos/ perfil/
+    └── splash/ auth/ inicio/ negocio/ producto/ carrito/ seguimiento/ pedidos/ perfil/ direccion/
                              una carpeta por pantalla: XxxScreen.kt + XxxViewModel.kt
 ```
 

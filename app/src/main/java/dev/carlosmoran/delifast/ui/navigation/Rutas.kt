@@ -22,3 +22,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class RutaNegocio(val negocioId: Long)
 @Serializable data class RutaProducto(val negocioId: Long, val productoId: Long)
 @Serializable data class RutaSeguimiento(val pedidoId: Long)
+
+/** Formulario de dirección: sin id = nueva (Figma 09); con id = editar (Figma 10). */
+@Serializable data class RutaDireccion(val direccionId: Long? = null)

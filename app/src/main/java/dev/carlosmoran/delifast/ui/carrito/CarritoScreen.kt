@@ -1,6 +1,8 @@
 package dev.carlosmoran.delifast.ui.carrito
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,10 +51,13 @@ import dev.carlosmoran.delifast.ui.theme.DeliFastTheme
 @Composable
 fun CarritoScreen(
     onAtras: () -> Unit,
+    onNuevaDireccion: () -> Unit,
     onPedidoRealizado: (pedidoId: Long) -> Unit,
     viewModel: CarritoViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { viewModel.cargarDirecciones() }
 
     LaunchedEffect(estado.formulario.pedidoCreadoId) {
         estado.formulario.pedidoCreadoId?.let {
@@ -71,6 +76,7 @@ fun CarritoScreen(
                 onCantidad = viewModel::cambiarCantidad,
                 onMetodoPago = viewModel::onMetodoPago,
                 onDireccion = viewModel::onDireccion,
+                onNuevaDireccion = onNuevaDireccion,
                 onPedir = viewModel::realizarPedido,
             )
         }
@@ -83,6 +89,7 @@ private fun ContenidoCarrito(
     onCantidad: (LineaCarrito, Int) -> Unit,
     onMetodoPago: (MetodoPago) -> Unit,
     onDireccion: (Long) -> Unit,
+    onNuevaDireccion: () -> Unit,
     onPedir: () -> Unit,
 ) {
     val carrito = estado.carrito
@@ -104,14 +111,16 @@ private fun ContenidoCarrito(
 
         item { Text("Entregar en", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
         item {
-            if (estado.formulario.direcciones.isEmpty()) {
-                Text("No tienes direcciones guardadas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    estado.formulario.direcciones.forEach {
-                        ChipDeliFast(it.alias, it.id == estado.formulario.direccionId, onClick = { onDireccion(it.id) })
-                    }
+            // Las direcciones del cliente + un chip para crear otra sin salir del pedido.
+            // horizontalScroll: si no caben, la fila se desliza de lado.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                estado.formulario.direcciones.forEach {
+                    ChipDeliFast(it.alias, it.id == estado.formulario.direccionId, onClick = { onDireccion(it.id) })
                 }
+                ChipDeliFast("+ Nueva", seleccionado = false, onClick = onNuevaDireccion)
             }
         }
         estado.direccion?.let { direccion ->
@@ -226,7 +235,7 @@ private fun CarritoPreview() {
                 carrito,
                 FormularioPedido(direcciones = DatosSimulados.direcciones, direccionId = 1),
             ),
-            onCantidad = { _, _ -> }, onMetodoPago = {}, onDireccion = {}, onPedir = {},
+            onCantidad = { _, _ -> }, onMetodoPago = {}, onDireccion = {}, onNuevaDireccion = {}, onPedir = {},
         )
     }
 }

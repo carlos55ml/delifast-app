@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,7 @@ fun InicioScreen(
         onCategoria = viewModel::onCategoria,
         onNegocio = onNegocio,
         onReintentar = viewModel::cargar,
+        onVerTodos = viewModel::verTodos,
     )
 }
 
@@ -63,6 +65,7 @@ private fun ContenidoInicio(
     onCategoria: (String) -> Unit,
     onNegocio: (Long) -> Unit,
     onReintentar: () -> Unit,
+    onVerTodos: () -> Unit,
 ) {
     // LazyColumn: lista con scroll que solo dibuja lo que se ve (como un RecyclerView).
     LazyColumn(
@@ -91,7 +94,17 @@ private fun ContenidoInicio(
             }
         }
 
-        item { TituloSeccion("Cerca de ti") }
+        item {
+            // "Ver todos" quita el filtro de categoría y la búsqueda.
+            Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TituloSeccion("Cerca de ti", Modifier.weight(1f))
+                if (estado.categoriaSeleccionada != null || estado.busqueda.isNotBlank()) {
+                    TextButton(onClick = onVerTodos) {
+                        Text("Ver todos", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
 
         when {
             estado.cargando -> item { Cargando(Modifier.height(200.dp)) }
@@ -154,8 +167,8 @@ private fun Buscador(texto: String, onTexto: (String) -> Unit) {
 }
 
 @Composable
-private fun TituloSeccion(texto: String) {
-    Text(texto, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp))
+private fun TituloSeccion(texto: String, modifier: Modifier = Modifier) {
+    Text(texto, style = MaterialTheme.typography.titleMedium, modifier = modifier.padding(horizontal = 24.dp))
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFAFAFA)
@@ -164,7 +177,7 @@ private fun InicioPreview() {
     DeliFastTheme {
         ContenidoInicio(
             estado = InicioUiState(nombre = "Carlos", cargando = false, negocios = DatosSimulados.negocios),
-            onBusqueda = {}, onCategoria = {}, onNegocio = {}, onReintentar = {},
+            onBusqueda = {}, onCategoria = {}, onNegocio = {}, onReintentar = {}, onVerTodos = {},
         )
     }
 }

@@ -23,6 +23,7 @@ import dev.carlosmoran.delifast.ui.auth.LoginScreen
 import dev.carlosmoran.delifast.ui.auth.RecuperarScreen
 import dev.carlosmoran.delifast.ui.auth.RegistroScreen
 import dev.carlosmoran.delifast.ui.carrito.CarritoScreen
+import dev.carlosmoran.delifast.ui.direccion.DireccionScreen
 import dev.carlosmoran.delifast.ui.inicio.InicioScreen
 import dev.carlosmoran.delifast.ui.negocio.NegocioScreen
 import dev.carlosmoran.delifast.ui.pedidos.PedidosScreen
@@ -66,11 +67,16 @@ fun DeliFastNavHost(
             // La barra inferior solo sale en las pantallas que la llevan en Figma.
             if (destino != null && destino.esUnaDe(
                     RutaInicio, RutaPedidos, RutaCarrito, RutaPerfil, RutaNegocio::class, RutaSeguimiento::class,
+                    RutaDireccion::class,
                 )
             ) {
                 BarraInferior(
                     seleccionada = Pestana.entries.firstOrNull { destino.esUnaDe(it.ruta) }
-                        ?: if (destino.esUnaDe(RutaSeguimiento::class)) Pestana.PEDIDOS else Pestana.INICIO,
+                        ?: when {
+                            destino.esUnaDe(RutaSeguimiento::class) -> Pestana.PEDIDOS
+                            destino.esUnaDe(RutaDireccion::class) -> Pestana.PERFIL
+                            else -> Pestana.INICIO
+                        },
                     productosEnCarrito = carrito.numeroProductos,
                     onPestana = { navController.irAPestana(it) },
                 )
@@ -122,6 +128,7 @@ fun DeliFastNavHost(
             composable<RutaCarrito> {
                 CarritoScreen(
                     onAtras = { navController.popBackStack() },
+                    onNuevaDireccion = { navController.navigate(RutaDireccion()) },
                     onPedidoRealizado = { pedidoId ->
                         navController.navigate(RutaSeguimiento(pedidoId)) {
                             popUpTo(RutaInicio) // "atrás" desde el seguimiento vuelve a Inicio
@@ -135,12 +142,33 @@ fun DeliFastNavHost(
             composable<RutaPedidos> {
                 PedidosScreen(onPedido = { id -> navController.navigate(RutaSeguimiento(id)) })
             }
-            composable<RutaPerfil> {
-                PerfilScreen()
+            composable<RutaPerfil> { entrada ->
+                // El formulario de dirección deja aquí su aviso al volver (Figma 08b).
+                val aviso by entrada.savedStateHandle.getStateFlow<String?>(CLAVE_AVISO, null)
+                    .collectAsStateWithLifecycle()
+                PerfilScreen(
+                    onNuevaDireccion = { navController.navigate(RutaDireccion()) },
+                    onEditarDireccion = { id -> navController.navigate(RutaDireccion(id)) },
+                    aviso = aviso,
+                    onAvisoMostrado = { entrada.savedStateHandle[CLAVE_AVISO] = null },
+                )
+            }
+            composable<RutaDireccion> {
+                DireccionScreen(
+                    onAtras = { navController.popBackStack() },
+                    onTerminar = { aviso ->
+                        // Pasamos el aviso a la pantalla anterior (Perfil o Carrito) y volvemos.
+                        navController.previousBackStackEntry?.savedStateHandle?.set(CLAVE_AVISO, aviso)
+                        navController.popBackStack()
+                    },
+                )
             }
         }
     }
 }
+
+/** Clave para pasar un aviso de una pantalla a la anterior al volver. */
+private const val CLAVE_AVISO = "aviso"
 
 /**
  * Navegación de la barra inferior, con el patrón recomendado por Android:

@@ -21,6 +21,7 @@ class ApiNegociosRepository(private val api: DeliFastApi) : NegociosRepository {
 
 class ApiPerfilRepository(private val api: DeliFastApi) : PerfilRepository {
     override suspend fun obtenerPerfil() = api.obtenerPerfil()
+    override suspend fun listarLocalidades() = api.listarLocalidades()
     override suspend fun listarDirecciones() = api.listarDirecciones()
     override suspend fun crearDireccion(datos: DatosDireccion) = api.crearDireccion(datos)
     override suspend fun editarDireccion(id: Long, datos: DatosDireccion) = api.editarDireccion(id, datos)

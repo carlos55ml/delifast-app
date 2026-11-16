@@ -49,6 +49,7 @@ class PerfilSimuladoRepository : PerfilRepository {
     private var siguienteId = 100L
 
     override suspend fun obtenerPerfil() = DatosSimulados.perfil.also { delay(ESPERA_RED) }
+    override suspend fun listarLocalidades() = DatosSimulados.localidades.also { delay(ESPERA_RED) }
 
     override suspend fun listarDirecciones(): List<Direccion> {
         delay(ESPERA_RED)
@@ -96,8 +97,8 @@ class PerfilSimuladoRepository : PerfilRepository {
     }
 
     private fun DatosDireccion.aDireccion(id: Long, predeterminada: Boolean): Direccion {
-        val localidad = if (localidadId == DatosSimulados.osuna.id) DatosSimulados.osuna
-        else throw ErrorSimulado("No se ha encontrado la localidad.")
+        val localidad = DatosSimulados.localidades.find { it.id == localidadId }
+            ?: throw ErrorSimulado("No se ha encontrado la localidad.")
         return Direccion(id, alias.trim(), calle.trim(), codigoPostal, localidad, indicaciones?.trim()?.ifBlank { null }, predeterminada)
     }
 }
