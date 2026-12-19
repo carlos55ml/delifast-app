@@ -29,8 +29,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // URL de la API. 10.0.2.2 es el localhost del ordenador visto desde el emulador.
-        buildConfigField("String", "API_URL", "\"${secreto("API_URL", "http://10.0.2.2:8080")}\"")
+        // URL de la API: la desplegada en Railway. Para el backend local, http://10.0.2.2:8080 en secrets.properties.
+        buildConfigField("String", "API_URL", "\"${secreto("API_URL", "https://api.delifast.es")}\"")
         // true = datos simulados en el móvil, sin backend (como NEXT_PUBLIC_API_MOCK en la web).
         buildConfigField("boolean", "API_MOCK", secreto("API_MOCK", "true"))
         // true = sesión simulada, sin Supabase (como NEXT_PUBLIC_AUTH_MOCK en la web).

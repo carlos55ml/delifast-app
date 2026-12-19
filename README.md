@@ -42,7 +42,7 @@ controla con `secrets.properties` en la raíz (copiar de `secrets.properties.exa
 | Clave | Por defecto | Qué hace |
 |---|---|---|
 | `API_MOCK` | `true` | `true`: negocios, carta y pedidos de ejemplo (`data/mock`). `false`: llama a `API_URL`. |
-| `API_URL` | `http://10.0.2.2:8080` | Backend. `10.0.2.2` es el `localhost` del ordenador visto desde el emulador. |
+| `API_URL` | `https://api.delifast.es` | Backend desplegado en Railway. Para uno local, `http://10.0.2.2:8080` (`10.0.2.2` es el `localhost` del ordenador visto desde el emulador). |
 | `AUTH_MOCK` | `true` | `true`: entra con cualquier email y una contraseña de 6+ caracteres. `false`: Supabase Auth. |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | vacías | Solo con `AUTH_MOCK=false`. |
 
