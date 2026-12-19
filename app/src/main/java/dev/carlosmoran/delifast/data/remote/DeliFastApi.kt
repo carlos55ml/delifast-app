@@ -24,7 +24,7 @@ import retrofit2.http.Query
  * cada anotación (@GET, @POST...) es el método y la ruta, y el tipo que devuelve
  * la función es el JSON que se espera, ya convertido a objetos Kotlin.
  *
- * Contrato: DeliFast_Backend/docs/api/openapi.yaml, versión 0.8.0.
+ * Contrato: DeliFast_Backend/docs/api/openapi.yaml, versión 0.12.0.
  * /negocios y /negocios/{id}/carta son públicos; el resto exige sesión de CLIENTE
  * (el token lo añade TokenInterceptor).
  */

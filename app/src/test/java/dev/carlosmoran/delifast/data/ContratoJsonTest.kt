@@ -24,7 +24,7 @@ class ContratoJsonTest {
     fun `lee un PedidoCliente con productoId nulo y sin campos opcionales`() {
         val texto = """
             {
-              "id": 1048, "codigo": "DF-001048",
+              "id": 1048, "codigo": "DF-1-000048", "numero": 48,
               "negocio": { "id": 1, "nombre": "Hamburguesería Pepe" },
               "estado": "EN_REPARTO", "metodoPago": "TARJETA",
               "direccionEntrega": "C/ Carrera 12, 41640 Osuna (Timbre 1ºA)",
@@ -46,6 +46,7 @@ class ContratoJsonTest {
         assertNull(pedido.lineas[1].productoId)
         assertNull(pedido.nota)
         assertEquals(13.50, pedido.total, 0.001)
+        assertEquals(48, pedido.numero)
     }
 
     @Test

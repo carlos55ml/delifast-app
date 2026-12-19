@@ -116,7 +116,7 @@ private fun TarjetaPedido(pedido: Pedido, onClick: () -> Unit) {
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "#${pedido.codigo} · ${pedido.fechaCreacion.comoFecha()}",
+                "${pedido.codigo} · ${pedido.fechaCreacion.comoFecha()}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -1,6 +1,6 @@
 # API que usa la app de cliente
 
-El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.8.0**), que es la fuente de
+El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.12.0**), que es la fuente de
 verdad. La app lo sigue en `data/remote/DeliFastApi.kt` y los modelos en `domain/model/Modelos.kt`.
 
 | Método | Ruta | Sesión | Esquema | RF |

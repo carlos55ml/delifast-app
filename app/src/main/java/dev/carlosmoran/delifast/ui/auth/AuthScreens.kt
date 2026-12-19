@@ -165,6 +165,16 @@ fun RegistroScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Spacer(Modifier.height(4.dp))
+            if (estado.pendienteConfirmar) {
+                Text("Confirma tu email", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Te hemos enviado un enlace a ${estado.email.trim()}. Púlsalo para activar la cuenta y después inicia sesión.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                BotonPrincipal("Ir a iniciar sesión", onAtras, Modifier.fillMaxWidth())
+                return@Column
+            }
             Text(
                 "Regístrate para pedir en los locales de tu pueblo.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -172,7 +182,7 @@ fun RegistroScreen(
             )
             CampoTexto("Nombre", estado.nombre, viewModel::onNombre, marcador = "Tu nombre")
             CampoTexto("Email", estado.email, viewModel::onEmail, marcador = "tu@email.com", teclado = KeyboardType.Email)
-            CampoTexto("Teléfono (opcional)", estado.telefono, viewModel::onTelefono, marcador = "600 000 000", teclado = KeyboardType.Phone)
+            CampoTexto("Teléfono", estado.telefono, viewModel::onTelefono, marcador = "600 000 000", teclado = KeyboardType.Phone)
             CampoTexto(
                 "Contraseña", estado.contrasena, viewModel::onContrasena,
                 marcador = "Mínimo 6 caracteres", esContrasena = true, error = estado.error,

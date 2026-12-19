@@ -2,7 +2,7 @@ package dev.carlosmoran.delifast.domain.model
 
 import kotlinx.serialization.Serializable
 
-// Modelos de datos de la app. Siguen el contrato openapi.yaml v0.8.0 del backend
+// Modelos de datos de la app. Siguen el contrato openapi.yaml v0.12.0 del backend
 // (DeliFast_Backend/docs/api/openapi.yaml): NegocioCliente, CartaCliente, PedidoCliente... Son "data class": clases que solo guardan datos
 // y que Kotlin dota de equals(), toString() y copy() automáticamente.
 //
@@ -133,7 +133,10 @@ data class NegocioResumen(val id: Long, val nombre: String)
 @Serializable
 data class Pedido(
     val id: Long,
-    val codigo: String,                 // "DF-001048"
+    /** Código único en toda la plataforma, DF-<negocio>-<número> ("DF-3-000048"). Es el que ve el cliente. */
+    val codigo: String,
+    /** Número consecutivo dentro del negocio (el negocio lo ve como #48). */
+    val numero: Int = 0,
     val negocio: NegocioResumen,
     val estado: EstadoPedido,
     val metodoPago: MetodoPago,

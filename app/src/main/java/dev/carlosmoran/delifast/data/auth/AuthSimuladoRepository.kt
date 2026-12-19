@@ -24,9 +24,10 @@ class AuthSimuladoRepository : AuthRepository {
         _estado.value = EstadoSesion.ConSesion(email = email, nombre = "Carlos")
     }
 
-    override suspend fun registrarse(nombre: String, email: String, contrasena: String, telefono: String?) {
+    override suspend fun registrarse(nombre: String, email: String, contrasena: String, telefono: String?): Boolean {
         delay(600)
         _estado.value = EstadoSesion.ConSesion(email = email, nombre = nombre)
+        return true
     }
 
     override suspend fun recuperarContrasena(email: String) {

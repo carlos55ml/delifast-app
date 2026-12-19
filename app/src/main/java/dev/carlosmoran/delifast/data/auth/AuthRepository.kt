@@ -21,7 +21,11 @@ interface AuthRepository {
     fun tokenActual(): String?
 
     suspend fun iniciarSesion(email: String, contrasena: String)
-    suspend fun registrarse(nombre: String, email: String, contrasena: String, telefono: String?)
+    /**
+     * Crea la cuenta. Devuelve true si ya queda la sesión iniciada y false si antes hay que
+     * confirmar el email (Supabase con "Confirm email" activado, como delifast-dev).
+     */
+    suspend fun registrarse(nombre: String, email: String, contrasena: String, telefono: String?): Boolean
     suspend fun recuperarContrasena(email: String)
     suspend fun cerrarSesion()
 }

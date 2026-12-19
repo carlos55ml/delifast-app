@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.carlosmoran.delifast.data.auth.AuthRepository
+import dev.carlosmoran.delifast.data.auth.mensajeAuth
+import dev.carlosmoran.delifast.data.repository.PerfilRepository
+import dev.carlosmoran.delifast.domain.model.Rol
 import dev.carlosmoran.delifast.data.remote.mensajeParaUsuario
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +39,7 @@ data class LoginUiState(
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val auth: AuthRepository,
+    private val perfilRepository: PerfilRepository,
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(LoginUiState())
@@ -55,9 +59,24 @@ class LoginViewModel @Inject constructor(
             _estado.update { it.copy(cargando = true, error = null) }
             try {
                 auth.iniciarSesion(actual.email.trim(), actual.contrasena)
-                _estado.update { it.copy(cargando = false, entrado = true) }
             } catch (e: Exception) {
-                _estado.update { it.copy(cargando = false, error = "Email o contraseña incorrectos") }
+                _estado.update { it.copy(cargando = false, error = e.mensajeAuth()) }
+                return@launch
+            }
+            // La app es solo para clientes: las cuentas de negocio, repartidor o admin usan la web
+            // y la API les respondería 403 en todo. Lo comprobamos con GET /me.
+            val error = try {
+                val perfil = perfilRepository.obtenerPerfil()
+                if (perfil.rol == Rol.CLIENTE) null
+                else "Esta app es para clientes. Las cuentas de negocio, repartidor o administración entran desde la web."
+            } catch (e: Exception) {
+                e.mensajeParaUsuario()
+            }
+            if (error != null) {
+                runCatching { auth.cerrarSesion() }
+                _estado.update { it.copy(cargando = false, error = error) }
+            } else {
+                _estado.update { it.copy(cargando = false, entrado = true) }
             }
         }
     }
@@ -73,6 +92,8 @@ data class RegistroUiState(
     val cargando: Boolean = false,
     val error: String? = null,
     val registrado: Boolean = false,
+    /** Cuenta creada, pero falta pulsar el enlace del correo para poder entrar. */
+    val pendienteConfirmar: Boolean = false,
 )
 
 @HiltViewModel
@@ -93,6 +114,8 @@ class RegistroViewModel @Inject constructor(
         val error = when {
             e.nombre.isBlank() -> "Escribe tu nombre"
             !emailValido(e.email) -> "Escribe un email válido"
+            // Obligatorio: sin teléfono el backend no deja hacer pedidos (el repartidor llama).
+            !e.telefono.trim().matches(Regex("^[0-9+ ]{9,20}$")) -> "Escribe un teléfono válido (al menos 9 números)"
             e.contrasena.length < 6 -> "La contraseña debe tener al menos 6 caracteres"
             else -> null
         }
@@ -103,10 +126,12 @@ class RegistroViewModel @Inject constructor(
         viewModelScope.launch {
             _estado.update { it.copy(cargando = true, error = null) }
             try {
-                auth.registrarse(e.nombre.trim(), e.email.trim(), e.contrasena, e.telefono.trim())
-                _estado.update { it.copy(cargando = false, registrado = true) }
+                val conSesion = auth.registrarse(e.nombre.trim(), e.email.trim(), e.contrasena, e.telefono.trim())
+                _estado.update {
+                    it.copy(cargando = false, registrado = conSesion, pendienteConfirmar = !conSesion)
+                }
             } catch (ex: Exception) {
-                _estado.update { it.copy(cargando = false, error = ex.mensajeParaUsuario()) }
+                _estado.update { it.copy(cargando = false, error = ex.mensajeAuth()) }
             }
         }
     }
@@ -143,7 +168,7 @@ class RecuperarViewModel @Inject constructor(
                 auth.recuperarContrasena(email)
                 _estado.update { it.copy(cargando = false, enviado = true) }
             } catch (e: Exception) {
-                _estado.update { it.copy(cargando = false, error = e.mensajeParaUsuario()) }
+                _estado.update { it.copy(cargando = false, error = e.mensajeAuth()) }
             }
         }
     }

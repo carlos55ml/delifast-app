@@ -54,7 +54,7 @@ class SupabaseAuthRepository(
         }
     }
 
-    override suspend fun registrarse(nombre: String, email: String, contrasena: String, telefono: String?) {
+    override suspend fun registrarse(nombre: String, email: String, contrasena: String, telefono: String?): Boolean {
         auth.signUpWith(Email) {
             this.email = email
             this.password = contrasena
@@ -64,6 +64,9 @@ class SupabaseAuthRepository(
                 if (!telefono.isNullOrBlank()) put("telefono", telefono)
             }
         }
+        // Con la confirmación de email activada, Supabase crea el usuario pero no abre sesión
+        // hasta que pulsa el enlace del correo.
+        return auth.currentSessionOrNull() != null
     }
 
     override suspend fun recuperarContrasena(email: String) {

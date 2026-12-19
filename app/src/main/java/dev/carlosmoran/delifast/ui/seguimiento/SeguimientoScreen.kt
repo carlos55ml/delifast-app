@@ -73,7 +73,7 @@ fun SeguimientoScreen(
     val pedido = estado.pedido
 
     Column(Modifier.fillMaxSize()) {
-        BarraSuperior(if (pedido != null) "Pedido #${pedido.codigo}" else "Pedido", onAtras)
+        BarraSuperior(if (pedido != null) "Pedido ${pedido.codigo}" else "Pedido", onAtras)
         when {
             pedido != null -> ContenidoSeguimiento(pedido)
             estado.error != null -> MensajeError(estado.error!!, viewModel::seguir)

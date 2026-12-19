@@ -146,7 +146,8 @@ class PedidosSimuladoRepository : PedidosRepository {
         val ahora = Instant.now().toString()
         val nuevo = Pedido(
             id = siguienteId,
-            codigo = "DF-%06d".format(siguienteId),
+            codigo = "DF-${negocio.id}-%06d".format(siguienteId),
+            numero = siguienteId.toInt(),
             negocio = NegocioResumen(negocio.id, negocio.nombre),
             estado = EstadoPedido.RECIBIDO,
             metodoPago = pedido.metodoPago,
