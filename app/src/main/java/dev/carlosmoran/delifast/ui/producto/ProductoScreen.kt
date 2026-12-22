@@ -140,18 +140,11 @@ private fun ContenidoProducto(
                 producto.grupos.forEach { grupo ->
                     val elegidas = estado.elecciones[grupo.id].orEmpty()
                     Spacer(Modifier.height(20.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(grupo.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Text(
-                            grupo.regla,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (grupo.minimo > 0 && elegidas.size < grupo.minimo) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
+                    TituloSeccion(
+                        grupo.nombre,
+                        grupo.reglaApp,
+                        colorDetalle = if (grupo.minimo > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     grupo.opciones.forEach { opcion ->
                         val marcada = opcion.ingredienteId in elegidas
                         val lleno = !grupo.eligeUna && !marcada && elegidas.size >= grupo.maximo
@@ -171,12 +164,7 @@ private fun ContenidoProducto(
                 }
                 if (producto.ingredientes.isNotEmpty()) {
                     Spacer(Modifier.height(20.dp))
-                    Text("Ingredientes", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Desmarca lo que no quieras",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    TituloSeccion("Ingredientes", "Desmarca lo que no quieras")
                     producto.ingredientes.forEach { ingrediente ->
                         val quitado = ingrediente.id in estado.sin
                         FilaCasilla(
@@ -188,8 +176,8 @@ private fun ContenidoProducto(
                     }
                 }
                 if (producto.extras.isNotEmpty()) {
-                    Spacer(Modifier.height(16.dp))
-                    Text("Extras", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(20.dp))
+                    TituloSeccion("Extras", "Opcional")
                     producto.extras.forEach { extra ->
                         FilaCasilla(
                             texto = extra.nombre,
@@ -227,7 +215,7 @@ private fun ContenidoProducto(
             val falta = estado.faltaGrupo
             BotonPrincipal(
                 texto = if (falta != null && producto.disponible) {
-                    "Elige ${falta.nombre.lowercase()}"
+                    "Elige tu ${falta.nombre.lowercase()}"
                 } else {
                     "${if (estado.editando) "Guardar" else "Añadir"} · ${estado.importe.comoEuros()}"
                 },
@@ -274,9 +262,29 @@ private fun FilaCasilla(
             color = if (tachado) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+        // Suplemento o precio en negrita (05d/05e); "Agotado" en gris.
         derecha?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val precio = it.startsWith("+")
+            Text(
+                it,
+                style = if (precio) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                color = if (precio) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    }
+}
+
+/** Título de sección de 05c/05d: "Salsa  Obligatorio · Elige 1", con el detalle pequeño al lado. */
+@Composable
+private fun TituloSeccion(
+    titulo: String,
+    detalle: String,
+    colorDetalle: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(titulo, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.width(8.dp))
+        Text(detalle, style = MaterialTheme.typography.bodySmall, color = colorDetalle, modifier = Modifier.padding(bottom = 2.dp))
     }
 }
 

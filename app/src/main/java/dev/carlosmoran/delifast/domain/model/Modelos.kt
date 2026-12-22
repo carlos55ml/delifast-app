@@ -129,6 +129,18 @@ data class GrupoOpciones(
             return if (gratis > 0) "$base · $gratis gratis" else base
         }
 
+    /** Como lo dice la app junto al título (05d): "Obligatorio · Elige 1", "Elige hasta 3 · 1 gratis". */
+    val reglaApp: String
+        get() {
+            val base = when {
+                maximo == 1 -> if (minimo == 1) "Obligatorio · Elige 1" else "Opcional · Elige 1"
+                minimo == maximo -> "Obligatorio · Elige $maximo"
+                minimo == 0 -> "Elige hasta $maximo"
+                else -> "Obligatorio · Elige de $minimo a $maximo"
+            }
+            return if (gratis > 0) "$base · $gratis gratis" else base
+        }
+
     /** Lo que se paga por cada opción elegida: las [gratis] más caras van a 0. */
     fun precios(elegidas: List<OpcionGrupo>): Map<Long, Double> {
         val gratisIds = elegidas.sortedByDescending { it.suplemento }.take(gratis).map { it.ingredienteId }.toSet()
