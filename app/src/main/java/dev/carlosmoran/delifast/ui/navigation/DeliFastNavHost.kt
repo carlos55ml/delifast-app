@@ -24,6 +24,7 @@ import dev.carlosmoran.delifast.ui.auth.RecuperarScreen
 import dev.carlosmoran.delifast.ui.auth.RegistroScreen
 import dev.carlosmoran.delifast.ui.carrito.CarritoScreen
 import dev.carlosmoran.delifast.ui.direccion.DireccionScreen
+import dev.carlosmoran.delifast.ui.incidencia.IncidenciaScreen
 import dev.carlosmoran.delifast.ui.inicio.InicioScreen
 import dev.carlosmoran.delifast.ui.negocio.NegocioScreen
 import dev.carlosmoran.delifast.ui.pedidos.PedidosScreen
@@ -67,13 +68,13 @@ fun DeliFastNavHost(
             // La barra inferior solo sale en las pantallas que la llevan en Figma.
             if (destino != null && destino.esUnaDe(
                     RutaInicio, RutaPedidos, RutaCarrito, RutaPerfil, RutaNegocio::class, RutaSeguimiento::class,
-                    RutaDireccion::class,
+                    RutaDireccion::class, RutaIncidencia::class,
                 )
             ) {
                 BarraInferior(
                     seleccionada = Pestana.entries.firstOrNull { destino.esUnaDe(it.ruta) }
                         ?: when {
-                            destino.esUnaDe(RutaSeguimiento::class) -> Pestana.PEDIDOS
+                            destino.esUnaDe(RutaSeguimiento::class, RutaIncidencia::class) -> Pestana.PEDIDOS
                             destino.esUnaDe(RutaDireccion::class) -> Pestana.PERFIL
                             else -> Pestana.INICIO
                         },
@@ -136,8 +137,25 @@ fun DeliFastNavHost(
                     },
                 )
             }
-            composable<RutaSeguimiento> {
-                SeguimientoScreen(onAtras = { navController.popBackStack() })
+            composable<RutaSeguimiento> { entrada ->
+                // La pantalla de incidencia deja aquí su aviso al volver.
+                val aviso by entrada.savedStateHandle.getStateFlow<String?>(CLAVE_AVISO, null)
+                    .collectAsStateWithLifecycle()
+                SeguimientoScreen(
+                    onAtras = { navController.popBackStack() },
+                    onComunicarIncidencia = { id -> navController.navigate(RutaIncidencia(id)) },
+                    aviso = aviso,
+                    onAvisoMostrado = { entrada.savedStateHandle[CLAVE_AVISO] = null },
+                )
+            }
+            composable<RutaIncidencia> {
+                IncidenciaScreen(
+                    onAtras = { navController.popBackStack() },
+                    onTerminar = { aviso ->
+                        navController.previousBackStackEntry?.savedStateHandle?.set(CLAVE_AVISO, aviso)
+                        navController.popBackStack()
+                    },
+                )
             }
             composable<RutaPedidos> {
                 PedidosScreen(onPedido = { id -> navController.navigate(RutaSeguimiento(id)) })

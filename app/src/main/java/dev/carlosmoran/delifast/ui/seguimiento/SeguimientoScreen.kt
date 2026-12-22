@@ -20,14 +20,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.TwoWheeler
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,18 +49,24 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carlosmoran.delifast.domain.model.CambioEstado
+import dev.carlosmoran.delifast.domain.model.EstadoIncidencia
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
+import dev.carlosmoran.delifast.domain.model.Incidencia
 import dev.carlosmoran.delifast.domain.model.MetodoPago
 import dev.carlosmoran.delifast.domain.model.NegocioResumen
 import dev.carlosmoran.delifast.domain.model.Pedido
+import dev.carlosmoran.delifast.domain.model.TipoIncidencia
 import dev.carlosmoran.delifast.ui.components.BarraSuperior
 import dev.carlosmoran.delifast.ui.components.Cargando
 import dev.carlosmoran.delifast.ui.components.EtiquetaEstado
+import dev.carlosmoran.delifast.ui.components.EtiquetaIncidencia
 import dev.carlosmoran.delifast.ui.components.MensajeError
 import dev.carlosmoran.delifast.ui.components.comoEuros
 import dev.carlosmoran.delifast.ui.components.comoHora
 import dev.carlosmoran.delifast.ui.components.horaMasMinutos
+import dev.carlosmoran.delifast.ui.components.texto
 import dev.carlosmoran.delifast.ui.theme.DeliFastTheme
+import kotlinx.coroutines.launch
 
 /** Pasos que se enseñan en la tarjeta de estados (Figma: Recibido, Preparando, En reparto, Entregado). */
 private val PASOS = listOf(
@@ -63,27 +76,62 @@ private val PASOS = listOf(
     EstadoPedido.ENTREGADO,
 )
 
-/** 07 Seguimiento: mapa, llegada estimada y estados con su hora (RF-09). */
+/**
+ * 07 Seguimiento: mapa, llegada estimada y estados con su hora (RF-09). Debajo, las
+ * incidencias que el cliente ha comunicado con la respuesta del local y el botón para
+ * comunicar una nueva (RF-12).
+ *
+ * @param aviso mensaje que deja la pantalla de incidencia al volver ("Incidencia enviada").
+ */
 @Composable
 fun SeguimientoScreen(
     onAtras: () -> Unit,
+    onComunicarIncidencia: (pedidoId: Long) -> Unit = {},
+    aviso: String? = null,
+    onAvisoMostrado: () -> Unit = {},
     viewModel: SeguimientoViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val pedido = estado.pedido
+    val snackbar = remember { SnackbarHostState() }
+    val ambito = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize()) {
-        BarraSuperior(if (pedido != null) "Pedido ${pedido.codigo}" else "Pedido", onAtras)
-        when {
-            pedido != null -> ContenidoSeguimiento(pedido)
-            estado.error != null -> MensajeError(estado.error!!, viewModel::seguir)
-            else -> Cargando()
+    LaunchedEffect(aviso) {
+        if (aviso != null) {
+            // Igual que en Perfil: se enseña en un ámbito aparte para que no se corte al borrarlo.
+            ambito.launch { snackbar.showSnackbar(aviso) }
+            onAvisoMostrado()
+            viewModel.cargarIncidencias() // para que salga la que se acaba de enviar
         }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            BarraSuperior(if (pedido != null) "Pedido ${pedido.codigo}" else "Pedido", onAtras)
+            when {
+                pedido != null -> ContenidoSeguimiento(
+                    pedido = pedido,
+                    incidencias = estado.incidencias,
+                    errorIncidencias = estado.errorIncidencias,
+                    onComunicarIncidencia = { onComunicarIncidencia(pedido.id) },
+                    onReintentarIncidencias = viewModel::cargarIncidencias,
+                )
+                estado.error != null -> MensajeError(estado.error!!, viewModel::seguir)
+                else -> Cargando()
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp))
     }
 }
 
 @Composable
-private fun ContenidoSeguimiento(pedido: Pedido) {
+private fun ContenidoSeguimiento(
+    pedido: Pedido,
+    incidencias: List<Incidencia> = emptyList(),
+    errorIncidencias: String? = null,
+    onComunicarIncidencia: () -> Unit = {},
+    onReintentarIncidencias: () -> Unit = {},
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -120,6 +168,7 @@ private fun ContenidoSeguimiento(pedido: Pedido) {
 
         TarjetaEstados(pedido)
         TarjetaResumen(pedido)
+        SeccionIncidencias(pedido, incidencias, errorIncidencias, onComunicarIncidencia, onReintentarIncidencias)
     }
 }
 
@@ -175,6 +224,91 @@ private fun TarjetaResumen(pedido: Pedido) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/** Un pedido rechazado o cancelado ya no admite incidencias (el backend responde 422). */
+private val EstadoPedido.admiteIncidencias: Boolean
+    get() = this != EstadoPedido.RECHAZADO && this != EstadoPedido.CANCELADO
+
+@Composable
+private fun SeccionIncidencias(
+    pedido: Pedido,
+    incidencias: List<Incidencia>,
+    error: String?,
+    onComunicar: () -> Unit,
+    onReintentar: () -> Unit,
+) {
+    if (incidencias.isEmpty() && error == null && !pedido.estado.admiteIncidencias) return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (incidencias.isNotEmpty() || error != null) {
+            Text("Incidencias", style = MaterialTheme.typography.titleMedium)
+        }
+        incidencias.forEach { TarjetaIncidencia(it) }
+        if (error != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onReintentar) { Text("Reintentar", color = MaterialTheme.colorScheme.primary) }
+            }
+        }
+        if (pedido.estado.admiteIncidencias) {
+            TextButton(onClick = onComunicar, modifier = Modifier.fillMaxWidth()) {
+                Icon(
+                    Icons.Outlined.ReportProblem, null,
+                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "¿Algún problema con el pedido?",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TarjetaIncidencia(incidencia: Incidencia) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(incidencia.tipo.texto, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                EtiquetaIncidencia(incidencia.estado)
+            }
+            Text(
+                "${incidencia.fechaCreacion.comoHora()} · ${incidencia.descripcion}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val respuesta = incidencia.respuesta
+            if (respuesta != null) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                ) {
+                    Text("Respuesta del local", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(respuesta, style = MaterialTheme.typography.bodyMedium)
+                }
+            } else if (incidencia.estado == EstadoIncidencia.ABIERTA) {
+                Text(
+                    "El local aún no ha respondido.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -257,6 +391,13 @@ private fun SeguimientoPreview() {
                     CambioEstado(EstadoPedido.RECIBIDO, "2026-11-06T19:05:00Z"),
                     CambioEstado(EstadoPedido.EN_PREPARACION, "2026-11-06T19:08:00Z"),
                     CambioEstado(EstadoPedido.EN_REPARTO, "2026-11-06T19:24:00Z"),
+                ),
+            ),
+            incidencias = listOf(
+                Incidencia(
+                    id = 1, pedidoId = 1048, tipo = TipoIncidencia.RETRASO, estado = EstadoIncidencia.RESPONDIDA,
+                    descripcion = "Ya ha pasado la hora", respuesta = "El repartidor llega en 5 minutos, perdona.",
+                    fechaCreacion = "2026-11-06T19:50:00Z",
                 ),
             ),
         )

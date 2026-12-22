@@ -2,7 +2,7 @@ package dev.carlosmoran.delifast.domain.model
 
 import kotlinx.serialization.Serializable
 
-// Modelos de datos de la app. Siguen el contrato openapi.yaml v0.12.0 del backend
+// Modelos de datos de la app. Siguen el contrato openapi.yaml v0.15.0 del backend
 // (DeliFast_Backend/docs/api/openapi.yaml): NegocioCliente, CartaCliente, PedidoCliente... Son "data class": clases que solo guardan datos
 // y que Kotlin dota de equals(), toString() y copy() automáticamente.
 //
@@ -165,3 +165,41 @@ data class NuevoPedido(
 
 @Serializable
 data class NuevaLinea(val productoId: Long, val cantidad: Int)
+
+// ----- Incidencias del cliente (RF-12, contrato v0.15.0) -----
+
+/** Tipos de incidencia. El cliente solo puede usar los de [TipoIncidencia.DEL_CLIENTE]; el resto son del repartidor. */
+@Serializable
+enum class TipoIncidencia {
+    FALTA_PRODUCTO, RETRASO, PRODUCTO_MAL_ESTADO, CLIENTE_AUSENTE, DIRECCION_INCORRECTA, OTRA;
+
+    companion object {
+        val DEL_CLIENTE = listOf(FALTA_PRODUCTO, RETRASO, PRODUCTO_MAL_ESTADO, OTRA)
+    }
+}
+
+/** ABIERTA → RESPONDIDA (el negocio contesta) → RESUELTA. */
+@Serializable
+enum class EstadoIncidencia { ABIERTA, RESPONDIDA, RESUELTA }
+
+/** GET/POST /pedidos/{id}/incidencias. Contrato: IncidenciaCliente. */
+@Serializable
+data class Incidencia(
+    val id: Long,
+    val pedidoId: Long,
+    val tipo: TipoIncidencia,
+    val estado: EstadoIncidencia,
+    val descripcion: String,
+    /** Respuesta del negocio; nula hasta que contesta. */
+    val respuesta: String? = null,
+    val fechaCreacion: String,
+    val fechaResolucion: String? = null,
+)
+
+/** Lo que la app envía para comunicar una incidencia (POST /pedidos/{id}/incidencias). */
+@Serializable
+data class NuevaIncidencia(
+    val tipo: TipoIncidencia,
+    /** Opcional, máx. 500. Si falta, el backend guarda el nombre del tipo. */
+    val descripcion: String? = null,
+)

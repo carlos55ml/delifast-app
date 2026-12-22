@@ -3,8 +3,10 @@ package dev.carlosmoran.delifast.data.remote
 import dev.carlosmoran.delifast.domain.model.Carta
 import dev.carlosmoran.delifast.domain.model.DatosDireccion
 import dev.carlosmoran.delifast.domain.model.Direccion
+import dev.carlosmoran.delifast.domain.model.Incidencia
 import dev.carlosmoran.delifast.domain.model.Localidad
 import dev.carlosmoran.delifast.domain.model.Negocio
+import dev.carlosmoran.delifast.domain.model.NuevaIncidencia
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import dev.carlosmoran.delifast.domain.model.Pedido
 import dev.carlosmoran.delifast.domain.model.Perfil
@@ -24,7 +26,7 @@ import retrofit2.http.Query
  * cada anotación (@GET, @POST...) es el método y la ruta, y el tipo que devuelve
  * la función es el JSON que se espera, ya convertido a objetos Kotlin.
  *
- * Contrato: DeliFast_Backend/docs/api/openapi.yaml, versión 0.12.0.
+ * Contrato: DeliFast_Backend/docs/api/openapi.yaml, versión 0.15.0.
  * /negocios y /negocios/{id}/carta son públicos; el resto exige sesión de CLIENTE
  * (el token lo añade TokenInterceptor).
  */
@@ -63,4 +65,10 @@ interface DeliFastApi {
 
     @GET("pedidos/{id}")
     suspend fun obtenerPedido(@Path("id") pedidoId: Long): Pedido
+
+    @GET("pedidos/{id}/incidencias")
+    suspend fun listarIncidencias(@Path("id") pedidoId: Long): List<Incidencia>
+
+    @POST("pedidos/{id}/incidencias")
+    suspend fun comunicarIncidencia(@Path("id") pedidoId: Long, @Body incidencia: NuevaIncidencia): Incidencia
 }

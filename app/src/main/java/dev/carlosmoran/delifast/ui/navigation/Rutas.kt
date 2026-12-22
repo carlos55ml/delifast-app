@@ -25,3 +25,6 @@ import kotlinx.serialization.Serializable
 
 /** Formulario de dirección: sin id = nueva (Figma 09); con id = editar (Figma 10). */
 @Serializable data class RutaDireccion(val direccionId: Long? = null)
+
+/** Comunicar una incidencia sobre un pedido (RF-12). No está en Figma: sigue el estilo de 09/10. */
+@Serializable data class RutaIncidencia(val pedidoId: Long)

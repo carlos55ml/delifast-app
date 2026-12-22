@@ -6,12 +6,16 @@ import dev.carlosmoran.delifast.data.repository.PerfilRepository
 import dev.carlosmoran.delifast.domain.model.CambioEstado
 import dev.carlosmoran.delifast.domain.model.DatosDireccion
 import dev.carlosmoran.delifast.domain.model.Direccion
+import dev.carlosmoran.delifast.domain.model.EstadoIncidencia
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
+import dev.carlosmoran.delifast.domain.model.Incidencia
 import dev.carlosmoran.delifast.domain.model.LineaPedido
 import dev.carlosmoran.delifast.domain.model.Negocio
 import dev.carlosmoran.delifast.domain.model.NegocioResumen
+import dev.carlosmoran.delifast.domain.model.NuevaIncidencia
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import dev.carlosmoran.delifast.domain.model.Pedido
+import dev.carlosmoran.delifast.domain.model.TipoIncidencia
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -108,6 +112,7 @@ class PedidosSimuladoRepository : PedidosRepository {
     // Pedidos creados en esta sesión (se pierden al cerrar la app).
     private val pedidos = mutableListOf<Pedido>()
     private var siguienteId = 1048L
+    private val incidencias = mutableListOf<Incidencia>()
 
     override suspend fun crearPedido(pedido: NuevoPedido): Pedido {
         delay(ESPERA_RED)
@@ -204,4 +209,43 @@ class PedidosSimuladoRepository : PedidosRepository {
             emit(pedido)
         }
     }
+
+    override suspend fun listarIncidencias(pedidoId: Long): List<Incidencia> {
+        delay(ESPERA_RED)
+        if (pedidos.none { it.id == pedidoId }) throw ErrorSimulado("No se ha encontrado el pedido.")
+        return incidencias.filter { it.pedidoId == pedidoId }
+    }
+
+    /** Mismas reglas que POST /pedidos/{id}/incidencias en el backend (v0.15.0). */
+    override suspend fun comunicarIncidencia(pedidoId: Long, incidencia: NuevaIncidencia): Incidencia {
+        delay(ESPERA_RED)
+        val pedido = pedidos.firstOrNull { it.id == pedidoId } ?: throw ErrorSimulado("No se ha encontrado el pedido.")
+        if (incidencia.tipo !in TipoIncidencia.DEL_CLIENTE) {
+            throw ErrorSimulado("Ese tipo de incidencia solo lo puede comunicar el repartidor")
+        }
+        if (pedido.estado == EstadoPedido.RECHAZADO || pedido.estado == EstadoPedido.CANCELADO) {
+            throw ErrorSimulado("El pedido está ${pedido.estado.name.lowercase()} y ya no admite incidencias")
+        }
+        if ((incidencia.descripcion?.length ?: 0) > 500) throw ErrorSimulado("descripcion: máximo 500 caracteres")
+        val nueva = Incidencia(
+            id = incidencias.size + 1L,
+            pedidoId = pedidoId,
+            tipo = incidencia.tipo,
+            estado = EstadoIncidencia.ABIERTA,
+            descripcion = incidencia.descripcion?.trim()?.ifBlank { null } ?: incidencia.tipo.descripcionPorDefecto(),
+            fechaCreacion = Instant.now().toString(),
+        )
+        incidencias.add(nueva)
+        return nueva
+    }
+}
+
+/** Lo que guarda el backend como descripción si el cliente no escribe nada. */
+private fun TipoIncidencia.descripcionPorDefecto() = when (this) {
+    TipoIncidencia.FALTA_PRODUCTO -> "Falta un producto"
+    TipoIncidencia.RETRASO -> "Retraso en la entrega"
+    TipoIncidencia.PRODUCTO_MAL_ESTADO -> "Producto en mal estado"
+    TipoIncidencia.CLIENTE_AUSENTE -> "El cliente no está en la dirección"
+    TipoIncidencia.DIRECCION_INCORRECTA -> "La dirección es incorrecta"
+    TipoIncidencia.OTRA -> "Otra incidencia"
 }

@@ -5,6 +5,7 @@ import dev.carlosmoran.delifast.data.repository.PedidosRepository
 import dev.carlosmoran.delifast.data.repository.PerfilRepository
 import dev.carlosmoran.delifast.domain.model.DatosDireccion
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
+import dev.carlosmoran.delifast.domain.model.NuevaIncidencia
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import dev.carlosmoran.delifast.domain.model.Pedido
 import kotlinx.coroutines.delay
@@ -50,6 +51,10 @@ class ApiPedidosRepository(private val api: DeliFastApi) : PedidosRepository {
             delay(10_000)
         }
     }
+
+    override suspend fun listarIncidencias(pedidoId: Long) = api.listarIncidencias(pedidoId)
+    override suspend fun comunicarIncidencia(pedidoId: Long, incidencia: NuevaIncidencia) =
+        api.comunicarIncidencia(pedidoId, incidencia)
 }
 
 /** Estados en los que el pedido ya no va a cambiar más. */

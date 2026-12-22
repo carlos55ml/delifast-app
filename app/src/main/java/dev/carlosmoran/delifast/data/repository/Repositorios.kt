@@ -3,8 +3,10 @@ package dev.carlosmoran.delifast.data.repository
 import dev.carlosmoran.delifast.domain.model.Carta
 import dev.carlosmoran.delifast.domain.model.DatosDireccion
 import dev.carlosmoran.delifast.domain.model.Direccion
+import dev.carlosmoran.delifast.domain.model.Incidencia
 import dev.carlosmoran.delifast.domain.model.Localidad
 import dev.carlosmoran.delifast.domain.model.Negocio
+import dev.carlosmoran.delifast.domain.model.NuevaIncidencia
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import dev.carlosmoran.delifast.domain.model.Pedido
 import dev.carlosmoran.delifast.domain.model.Perfil
@@ -47,4 +49,10 @@ interface PedidosRepository {
      * una versión nueva del pedido cada vez que cambia. La pantalla lo escucha.
      */
     fun seguirPedido(pedidoId: Long): Flow<Pedido>
+
+    /** Incidencias que el cliente ha comunicado sobre el pedido, con la respuesta del negocio (RF-12). */
+    suspend fun listarIncidencias(pedidoId: Long): List<Incidencia>
+
+    /** Comunica una incidencia (falta un producto, retraso...). El negocio la ve al momento. */
+    suspend fun comunicarIncidencia(pedidoId: Long, incidencia: NuevaIncidencia): Incidencia
 }

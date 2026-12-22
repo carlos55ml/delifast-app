@@ -1,6 +1,6 @@
 # API que usa la app de cliente
 
-El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.12.0**), que es la fuente de
+El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.15.0**), que es la fuente de
 verdad. La app lo sigue en `data/remote/DeliFastApi.kt` y los modelos en `domain/model/Modelos.kt`.
 
 | Método | Ruta | Sesión | Esquema | RF |
@@ -14,6 +14,7 @@ verdad. La app lo sigue en `data/remote/DeliFastApi.kt` y los modelos en `domain
 | POST | `/pedidos` | sí | `NuevoPedido` → `PedidoCliente` (201) | RF-08 |
 | GET | `/pedidos` | sí | `PedidoCliente[]` | RF-10 |
 | GET | `/pedidos/{id}` | sí | `PedidoCliente` con `historial` | RF-09 |
+| GET/POST | `/pedidos/{id}/incidencias` | sí | `IncidenciaCliente[]` / `{tipo, descripcion?}` → `IncidenciaCliente` (201) | RF-12 |
 
 ## Reglas que también aplica el simulador
 
@@ -26,9 +27,17 @@ igual sin API (y tiene tests en `PedidosSimuladoTest`):
   calcula precios y totales y copia la dirección como `calle, CP Localidad (indicaciones)`.
 - `tiempoEstimadoMin` es nulo hasta que el negocio acepta el pedido.
 - `lineas[].productoId` puede ser nulo si el producto se borró después.
+- `POST /pedidos/{id}/incidencias` → 422 si el tipo es del repartidor (`CLIENTE_AUSENTE`,
+  `DIRECCION_INCORRECTA`) o el pedido está RECHAZADO o CANCELADO. Sin descripción, se guarda el
+  nombre del tipo. `GET` solo devuelve las del propio cliente, de la más antigua a la más reciente.
 - `DatosDireccion`: alias 1-40, calle 1-200, código postal de 5 dígitos, indicaciones hasta 200.
 
 ## Diferencias con Figma
+
+- Figma no tiene pantallas de incidencias. "Comunicar incidencia" sigue el estilo de los
+  formularios 09/10 y se abre desde el seguimiento ("¿Algún problema con el pedido?"), donde
+  también salen las incidencias con su estado y la respuesta del local (se refrescan cada 15 s
+  mientras alguna no esté resuelta).
 
 - Figma muestra tipo de cocina (chips de Inicio), valoración y tiempo de entrega, que no están en
   la base de datos ni en el contrato. En el modelo son opcionales: con la API real no se pintan; el
