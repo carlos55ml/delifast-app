@@ -10,6 +10,8 @@ import dev.carlosmoran.delifast.domain.model.EstadoIncidencia
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
 import dev.carlosmoran.delifast.domain.model.Incidencia
 import dev.carlosmoran.delifast.domain.model.LineaPedido
+import dev.carlosmoran.delifast.domain.model.Modificacion
+import dev.carlosmoran.delifast.domain.model.TipoModificacion
 import dev.carlosmoran.delifast.domain.model.Negocio
 import dev.carlosmoran.delifast.domain.model.NegocioResumen
 import dev.carlosmoran.delifast.domain.model.NuevaIncidencia
@@ -129,17 +131,39 @@ class PedidosSimuladoRepository : PedidosRepository {
             throw ErrorSimulado("${negocio.nombre} no reparte en ${direccion.localidad.nombre}.")
         }
 
-        // Las líneas repetidas del mismo producto se suman (máx. 50 unidades por producto).
+        // Como el backend (v0.19.0): las líneas con el mismo producto y los mismos cambios se
+        // suman, y el máximo de 50 unidades es por producto, contando todas sus líneas.
         val productosCarta = carta.categorias.flatMap { it.productos }
+        pedido.lineas.groupBy { it.productoId }.forEach { (productoId, repetidas) ->
+            if (repetidas.sumOf { it.cantidad } > 50) {
+                val nombre = productosCarta.find { it.id == productoId }?.nombre ?: "un producto"
+                throw ErrorSimulado("Máximo 50 unidades de $nombre.")
+            }
+        }
         val lineas = pedido.lineas
-            .groupBy { it.productoId }
-            .map { (productoId, repetidas) ->
+            .groupBy { Triple(it.productoId, it.sin.orEmpty().toSet(), it.extras.orEmpty().toSet()) }
+            .map { (clave, repetidas) ->
+                val (productoId, sin, extras) = clave
                 val producto = productosCarta.find { it.id == productoId }
                     ?: throw ErrorSimulado("Un producto ya no está en la carta.")
                 if (!producto.disponible) throw ErrorSimulado("${producto.nombre} está agotado.")
-                val cantidad = repetidas.sumOf { it.cantidad }
-                if (cantidad > 50) throw ErrorSimulado("Máximo 50 unidades de ${producto.nombre}.")
-                LineaPedido(producto.id, producto.nombre, producto.precio, cantidad)
+                sin.forEach { id ->
+                    if (producto.ingredientes.none { it.id == id }) {
+                        throw ErrorSimulado("${producto.nombre} no lleva ese ingrediente: no se puede quitar.")
+                    }
+                }
+                extras.forEach { id ->
+                    val extra = producto.extras.find { it.id == id }
+                        ?: throw ErrorSimulado("${producto.nombre} no ofrece ese extra.")
+                    if (!extra.disponible) throw ErrorSimulado("El extra ${extra.nombre} está agotado.")
+                }
+                // Copia de los cambios en el orden del producto: lo quitado y después los extras.
+                val modificaciones = producto.ingredientes.filter { it.id in sin }
+                    .map { Modificacion(TipoModificacion.SIN, it.id, it.nombre, 0.0) } +
+                    producto.extras.filter { it.id in extras }
+                        .map { Modificacion(TipoModificacion.EXTRA, it.id, it.nombre, it.precio) }
+                val precio = Math.round((producto.precio + modificaciones.sumOf { it.precio }) * 100) / 100.0
+                LineaPedido(producto.id, producto.nombre, precio, repetidas.sumOf { it.cantidad }, modificaciones)
             }
 
         // El total se calcula aquí (en la API real, en el servidor): no se fía del móvil.

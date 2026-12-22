@@ -84,4 +84,52 @@ class CarritoRepositoryTest {
         assertTrue(carrito.carrito.value.estaVacio)
         assertEquals(0.0, carrito.carrito.value.total, 0.001)
     }
+
+    // --- Ingredientes y extras (v0.19.0) ---
+
+    private val cebolla = clasica.ingredientes.first { it.nombre == "Cebolla" }
+    private val bacon = clasica.extras.first { it.nombre == "Bacon" }
+    private val huevo = clasica.extras.first { it.nombre == "Huevo frito" }
+
+    @Test
+    fun `los extras suben el precio y los cambios distintos van en lineas distintas`() {
+        carrito.anadir(pepe, clasica, 1, null, sin = listOf(cebolla), extras = listOf(bacon))
+        carrito.anadir(pepe, clasica, 1, null)
+        carrito.anadir(pepe, clasica, 1, null, sin = listOf(cebolla), extras = listOf(bacon))
+
+        val c = carrito.carrito.value
+        assertEquals(2, c.lineas.size)
+        assertEquals(2, c.lineas[0].cantidad)
+        assertEquals(9.50, c.lineas[0].precioUnidad, 0.001)
+        assertEquals(listOf("Sin cebolla", "+ Bacon (1,00 €)"), c.lineas[0].cambios)
+        assertEquals(27.50, c.subtotal, 0.001) // 2 × 9,50 + 8,50
+    }
+
+    @Test
+    fun `el orden de los extras no cambia la linea`() {
+        carrito.anadir(pepe, clasica, 1, null, extras = listOf(bacon, huevo))
+        carrito.anadir(pepe, clasica, 1, null, extras = listOf(huevo, bacon))
+
+        assertEquals(1, carrito.carrito.value.lineas.size)
+        assertEquals(2, carrito.carrito.value.lineas.single().cantidad)
+    }
+
+    @Test
+    fun `editar una linea la sustituye en su sitio o la junta con otra igual`() {
+        carrito.anadir(pepe, patatas, 1, null)
+        carrito.anadir(pepe, clasica, 1, null, sin = listOf(cebolla))
+        carrito.anadir(pepe, clasica, 2, null)
+        val conCebolla = carrito.carrito.value.lineas[1]
+
+        // Se le añade bacon: sigue siendo la segunda línea.
+        carrito.reemplazar(conCebolla.clave, conCebolla.copy(extras = listOf(bacon)))
+        assertEquals(listOf("Sin cebolla", "+ Bacon (1,00 €)"), carrito.carrito.value.lineas[1].cambios)
+
+        // Se le quita todo: queda igual que la de 2 sin cambios y se juntan.
+        val editada = carrito.carrito.value.lineas[1]
+        carrito.reemplazar(editada.clave, editada.copy(sin = emptyList(), extras = emptyList()))
+        val lineas = carrito.carrito.value.lineas
+        assertEquals(2, lineas.size)
+        assertEquals(3, lineas.first { it.producto.id == clasica.id }.cantidad)
+    }
 }

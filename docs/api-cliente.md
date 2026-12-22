@@ -1,6 +1,6 @@
 # API que usa la app de cliente
 
-El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.15.0**), que es la fuente de
+El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.19.0**), que es la fuente de
 verdad. La app lo sigue en `data/remote/DeliFastApi.kt` y los modelos en `domain/model/Modelos.kt`.
 
 | Método | Ruta | Sesión | Esquema | RF |
@@ -25,6 +25,13 @@ igual sin API (y tiene tests en `PedidosSimuladoTest`):
   agotado o no es de la carta, la dirección no es del cliente o es de otra localidad, o el cliente
   no tiene teléfono en su perfil. Las líneas repetidas se suman (máx. 50 unidades). El backend
   calcula precios y totales y copia la dirección como `calle, CP Localidad (indicaciones)`.
+- Ingredientes y extras (v0.19.0): cada producto de la carta trae `ingredientes` (de base, se
+  quitan gratis) y `extras` (`precio`, `disponible`). Cada línea de `NuevoPedido` admite `sin` y
+  `extras` (ids). 422 si se quita algo que el producto no lleva, se pide un extra que no ofrece o
+  está agotado. Se suman solo las líneas con el mismo producto y los mismos cambios; el máximo de
+  50 unidades es por producto. `precioUnitario` = precio del producto + extras, y cada línea del
+  pedido trae `modificaciones` (`SIN`/`EXTRA`, nombre, precio). En el carrito, dos líneas son la
+  misma si coinciden producto, nota, lo quitado y los extras.
 - `tiempoEstimadoMin` es nulo hasta que el negocio acepta el pedido.
 - `lineas[].productoId` puede ser nulo si el producto se borró después.
 - `POST /pedidos/{id}/incidencias` → 422 si el tipo es del repartidor (`CLIENTE_AUSENTE`,

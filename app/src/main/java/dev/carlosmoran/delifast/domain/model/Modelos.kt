@@ -2,7 +2,7 @@ package dev.carlosmoran.delifast.domain.model
 
 import kotlinx.serialization.Serializable
 
-// Modelos de datos de la app. Siguen el contrato openapi.yaml v0.15.0 del backend
+// Modelos de datos de la app. Siguen el contrato openapi.yaml v0.19.0 del backend
 // (DeliFast_Backend/docs/api/openapi.yaml): NegocioCliente, CartaCliente, PedidoCliente... Son "data class": clases que solo guardan datos
 // y que Kotlin dota de equals(), toString() y copy() automáticamente.
 //
@@ -90,6 +90,39 @@ data class Producto(
     val fotoUrl: String? = null,
     /** false = agotado (RF-06): se ve pero no se puede añadir. */
     val disponible: Boolean = true,
+    /** (v0.19.0) Ingredientes de base: el cliente los puede quitar gratis. */
+    val ingredientes: List<IngredienteBase> = emptyList(),
+    /** (v0.19.0) Extras que se añaden pagando su precio. */
+    val extras: List<Extra> = emptyList(),
+) {
+    val personalizable: Boolean get() = ingredientes.isNotEmpty() || extras.isNotEmpty()
+}
+
+/** Contrato: CartaClienteIngredienteBase. */
+@Serializable
+data class IngredienteBase(val id: Long, val nombre: String)
+
+/** Contrato: CartaClienteExtra. Uno agotado se ve pero no se puede elegir. */
+@Serializable
+data class Extra(
+    val id: Long,
+    val nombre: String,
+    val precio: Double,
+    val disponible: Boolean = true,
+)
+
+@Serializable
+enum class TipoModificacion { SIN, EXTRA }
+
+/** (v0.19.0) Cambio de una línea, copiado al hacer el pedido. Contrato: Modificacion. */
+@Serializable
+data class Modificacion(
+    val tipo: TipoModificacion,
+    /** Nulo si el ingrediente se borró después. */
+    val ingredienteId: Long? = null,
+    val nombre: String,
+    /** 0 en SIN; en EXTRA ya está sumado en precioUnitario. */
+    val precio: Double = 0.0,
 )
 
 @Serializable
@@ -117,8 +150,11 @@ data class LineaPedido(
     /** Nulo si el producto se borró después de hacer el pedido. */
     val productoId: Long? = null,
     val nombreProducto: String,
+    /** Incluye los extras (v0.19.0). */
     val precioUnitario: Double,
     val cantidad: Int,
+    /** (v0.19.0) Primero lo quitado y después los extras. */
+    val modificaciones: List<Modificacion> = emptyList(),
 )
 
 @Serializable
@@ -163,8 +199,14 @@ data class NuevoPedido(
     val lineas: List<NuevaLinea>,
 )
 
+/** Una línea al pedir. `sin` y `extras` (v0.19.0) son ids de ingredientes; nulos = sin cambios. */
 @Serializable
-data class NuevaLinea(val productoId: Long, val cantidad: Int)
+data class NuevaLinea(
+    val productoId: Long,
+    val cantidad: Int,
+    val sin: List<Long>? = null,
+    val extras: List<Long>? = null,
+)
 
 // ----- Incidencias del cliente (RF-12, contrato v0.15.0) -----
 

@@ -3,6 +3,8 @@ package dev.carlosmoran.delifast.data.mock
 import dev.carlosmoran.delifast.domain.model.Carta
 import dev.carlosmoran.delifast.domain.model.Categoria
 import dev.carlosmoran.delifast.domain.model.Direccion
+import dev.carlosmoran.delifast.domain.model.Extra
+import dev.carlosmoran.delifast.domain.model.IngredienteBase
 import dev.carlosmoran.delifast.domain.model.Localidad
 import dev.carlosmoran.delifast.domain.model.Negocio
 import dev.carlosmoran.delifast.domain.model.Perfil
@@ -68,13 +70,34 @@ object DatosSimulados {
 
     val negocios = listOf(hamburgueseria, pizzeria, kebab, bocadilleria)
 
+    // Ingredientes del catálogo de la Hamburguesería (v0.19.0). Jalapeños, agotado como extra.
+    private val LECHUGA = IngredienteBase(101, "Lechuga")
+    private val TOMATE = IngredienteBase(102, "Tomate")
+    private val CEBOLLA = IngredienteBase(103, "Cebolla")
+    private val QUESO = IngredienteBase(104, "Queso")
+    private val BACON = Extra(110, "Bacon", 1.0)
+    private val HUEVO_FRITO = Extra(111, "Huevo frito", 0.8)
+    private val JALAPENOS = Extra(112, "Jalapeños", 0.6, disponible = false)
+
     // Los id de producto son únicos en toda la app (como en la base de datos).
     private val cartas: Map<Long, List<Categoria>> = mapOf(
         1L to listOf(
             Categoria(1, "Hamburguesas", listOf(
-                Producto(1, "Hamburguesa clásica", "Carne de ternera de la zona a la plancha, queso cheddar, lechuga, tomate y nuestra salsa especial en pan brioche.", 8.5),
-                Producto(2, "Doble bacon", "Doble de ternera, bacon y cheddar", 10.5),
-                Producto(3, "Pollo crujiente", "Pollo empanado, lechuga y salsa de miel", 9.0),
+                Producto(
+                    1, "Hamburguesa clásica", "Carne de ternera de la zona a la plancha, queso cheddar, lechuga, tomate y nuestra salsa especial en pan brioche.", 8.5,
+                    ingredientes = listOf(LECHUGA, TOMATE, CEBOLLA, QUESO),
+                    extras = listOf(BACON, HUEVO_FRITO, JALAPENOS),
+                ),
+                Producto(
+                    2, "Doble bacon", "Doble de ternera, bacon y cheddar", 10.5,
+                    ingredientes = listOf(QUESO, CEBOLLA),
+                    extras = listOf(HUEVO_FRITO),
+                ),
+                Producto(
+                    3, "Pollo crujiente", "Pollo empanado, lechuga y salsa de miel", 9.0,
+                    ingredientes = listOf(LECHUGA, IngredienteBase(105, "Salsa de miel")),
+                    extras = listOf(BACON),
+                ),
                 Producto(4, "Vegetal", "Hamburguesa de garbanzos, rúcula y tomate", 8.0, disponible = false),
             )),
             Categoria(2, "Patatas", listOf(

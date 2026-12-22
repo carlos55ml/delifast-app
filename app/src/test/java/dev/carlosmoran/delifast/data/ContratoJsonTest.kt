@@ -1,5 +1,9 @@
 package dev.carlosmoran.delifast.data
 
+import dev.carlosmoran.delifast.domain.model.NuevaLinea
+import dev.carlosmoran.delifast.domain.model.TipoModificacion
+import dev.carlosmoran.delifast.domain.model.LineaPedido
+import dev.carlosmoran.delifast.domain.model.Producto
 import dev.carlosmoran.delifast.domain.model.Carta
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
 import dev.carlosmoran.delifast.domain.model.Pedido
@@ -72,5 +76,34 @@ class ContratoJsonTest {
         assertNull(carta.negocio.valoracion)
         assertNull(carta.negocio.tipoCocina)
         assertEquals("Clásica", carta.categorias.single().productos.single().nombre)
+    }
+
+    @Test
+    fun `lee los ingredientes, extras y modificaciones de la v0_19_0`() {
+        val producto = json.decodeFromString<Producto>(
+            """
+            { "id": 1, "nombre": "Clásica", "precio": 8.5, "disponible": true,
+              "ingredientes": [ { "id": 10, "nombre": "Cebolla" } ],
+              "extras": [ { "id": 20, "nombre": "Bacon", "precio": 1.0, "disponible": false } ] }
+            """.trimIndent(),
+        )
+        assertEquals("Cebolla", producto.ingredientes.single().nombre)
+        assertEquals(false, producto.extras.single().disponible)
+
+        val linea = json.decodeFromString<LineaPedido>(
+            """
+            { "productoId": 1, "nombreProducto": "Clásica", "precioUnitario": 9.5, "cantidad": 1,
+              "modificaciones": [ { "tipo": "SIN", "ingredienteId": null, "nombre": "Cebolla", "precio": 0 },
+                                  { "tipo": "EXTRA", "ingredienteId": 20, "nombre": "Bacon", "precio": 1.0 } ] }
+            """.trimIndent(),
+        )
+        assertEquals(TipoModificacion.EXTRA, linea.modificaciones[1].tipo)
+        assertNull(linea.modificaciones[0].ingredienteId)
+    }
+
+    @Test
+    fun `una linea sin cambios no manda sin ni extras`() {
+        assertEquals("""{"productoId":1,"cantidad":2}""", json.encodeToString(NuevaLinea(1, 2)))
+        assertEquals("""{"productoId":1,"cantidad":1,"sin":[3]}""", json.encodeToString(NuevaLinea(1, 1, sin = listOf(3))))
     }
 }

@@ -20,7 +20,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +30,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -44,7 +50,11 @@ import dev.carlosmoran.delifast.ui.components.SelectorCantidad
 import dev.carlosmoran.delifast.ui.components.comoEuros
 import dev.carlosmoran.delifast.ui.theme.DeliFastTheme
 
-/** 05 Producto: foto grande, descripción, nota para el local y "Añadir · 8,50 €". */
+/**
+ * 05 Producto: foto grande, descripción, (05c, v0.19.0) ingredientes que se pueden quitar y
+ * extras con precio, nota para el local y "Añadir · 8,50 €". Desde el carrito sirve para
+ * editar una línea: el botón dice "Guardar".
+ */
 @Composable
 fun ProductoScreen(
     onAtras: () -> Unit,
@@ -64,6 +74,8 @@ fun ProductoScreen(
             onMas = viewModel::mas,
             onMenos = viewModel::menos,
             onNota = viewModel::onNota,
+            onIngrediente = viewModel::alternarIngrediente,
+            onExtra = viewModel::alternarExtra,
             onAnadir = viewModel::anadir,
         )
     }
@@ -86,6 +98,8 @@ private fun ContenidoProducto(
     onMas: () -> Unit,
     onMenos: () -> Unit,
     onNota: (String) -> Unit,
+    onIngrediente: (Long) -> Unit,
+    onExtra: (Long) -> Unit,
     onAnadir: () -> Unit,
 ) {
     val producto = estado.producto ?: return
@@ -119,6 +133,37 @@ private fun ContenidoProducto(
                     Spacer(Modifier.height(8.dp))
                     Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (producto.ingredientes.isNotEmpty()) {
+                    Spacer(Modifier.height(20.dp))
+                    Text("Ingredientes", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Desmarca lo que no quieras",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    producto.ingredientes.forEach { ingrediente ->
+                        val quitado = ingrediente.id in estado.sin
+                        FilaCasilla(
+                            texto = ingrediente.nombre,
+                            marcada = !quitado,
+                            tachado = quitado,
+                            onCambio = { onIngrediente(ingrediente.id) },
+                        )
+                    }
+                }
+                if (producto.extras.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Extras", style = MaterialTheme.typography.titleMedium)
+                    producto.extras.forEach { extra ->
+                        FilaCasilla(
+                            texto = extra.nombre,
+                            marcada = extra.id in estado.extras,
+                            derecha = if (extra.disponible) "+${extra.precio.comoEuros()}" else "Agotado",
+                            habilitada = extra.disponible,
+                            onCambio = { onExtra(extra.id) },
+                        )
+                    }
+                }
                 Spacer(Modifier.height(20.dp))
                 CampoTexto(
                     etiqueta = "Nota para el local (opcional)",
@@ -144,11 +189,44 @@ private fun ContenidoProducto(
             SelectorCantidad(estado.cantidad, onMenos = onMenos, onMas = onMas)
             Spacer(Modifier.width(16.dp))
             BotonPrincipal(
-                texto = "Añadir · ${estado.importe.comoEuros()}",
+                texto = "${if (estado.editando) "Guardar" else "Añadir"} · ${estado.importe.comoEuros()}",
                 onClick = onAnadir,
                 habilitado = estado.puedeAnadir,
                 modifier = Modifier.weight(1f),
             )
+        }
+    }
+}
+
+/** Casilla de 05c: toda la fila se puede tocar. Un extra agotado se ve atenuado y no se marca. */
+@Composable
+private fun FilaCasilla(
+    texto: String,
+    marcada: Boolean,
+    onCambio: () -> Unit,
+    tachado: Boolean = false,
+    derecha: String? = null,
+    habilitada: Boolean = true,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = marcada, enabled = habilitada, role = Role.Checkbox, onValueChange = { onCambio() })
+            .alpha(if (habilitada) 1f else 0.45f)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // onCheckedChange = null: la fila entera hace de casilla (mejor para TalkBack y el dedo).
+        Checkbox(checked = marcada, onCheckedChange = null, enabled = habilitada, modifier = Modifier.padding(12.dp))
+        Text(
+            texto,
+            style = MaterialTheme.typography.bodyLarge,
+            textDecoration = if (tachado) TextDecoration.LineThrough else null,
+            color = if (tachado) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        derecha?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -163,7 +241,7 @@ private fun ProductoPreview() {
                 negocio = DatosSimulados.hamburgueseria,
                 producto = DatosSimulados.producto(1),
             ),
-            onAtras = {}, onMas = {}, onMenos = {}, onNota = {}, onAnadir = {},
+            onAtras = {}, onMas = {}, onMenos = {}, onNota = {}, onIngrediente = {}, onExtra = {}, onAnadir = {},
         )
     }
 }

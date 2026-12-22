@@ -107,7 +107,14 @@ class CarritoViewModel @Inject constructor(
             direccionId = direccion.id,
             metodoPago = actual.formulario.metodoPago,
             nota = nota,
-            lineas = actual.carrito.lineas.map { NuevaLinea(it.producto.id, it.cantidad) },
+            lineas = actual.carrito.lineas.map { l ->
+                NuevaLinea(
+                    productoId = l.producto.id,
+                    cantidad = l.cantidad,
+                    sin = l.sin.map { it.id }.ifEmpty { null },
+                    extras = l.extras.map { it.id }.ifEmpty { null },
+                )
+            },
         )
         viewModelScope.launch {
             formulario.update { it.copy(enviando = true, error = null) }

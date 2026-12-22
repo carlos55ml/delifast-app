@@ -65,6 +65,7 @@ import dev.carlosmoran.delifast.ui.components.comoEuros
 import dev.carlosmoran.delifast.ui.components.comoHora
 import dev.carlosmoran.delifast.ui.components.horaMasMinutos
 import dev.carlosmoran.delifast.ui.components.texto
+import dev.carlosmoran.delifast.ui.components.textoCambios
 import dev.carlosmoran.delifast.ui.theme.DeliFastTheme
 import kotlinx.coroutines.launch
 
@@ -214,6 +215,15 @@ private fun TarjetaResumen(pedido: Pedido) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // v0.19.0: lo quitado y los extras de la línea.
+                textoCambios(it.modificaciones)?.let { cambios ->
+                    Text(
+                        cambios,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp),
+                    )
+                }
             }
             Text(
                 "Total ${pedido.total.comoEuros()} · ${if (pedido.metodoPago == MetodoPago.EFECTIVO) "Efectivo" else "Tarjeta al repartidor"}",

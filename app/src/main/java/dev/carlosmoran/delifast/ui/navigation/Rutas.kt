@@ -20,7 +20,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object RutaPerfil
 
 @Serializable data class RutaNegocio(val negocioId: Long)
-@Serializable data class RutaProducto(val negocioId: Long, val productoId: Long)
+/** [lineaCarrito]: clave de la línea del carrito que se está editando (06c → 05c), o null para añadir. */
+@Serializable data class RutaProducto(val negocioId: Long, val productoId: Long, val lineaCarrito: String? = null)
 @Serializable data class RutaSeguimiento(val pedidoId: Long)
 
 /** Formulario de dirección: sin id = nueva (Figma 09); con id = editar (Figma 10). */

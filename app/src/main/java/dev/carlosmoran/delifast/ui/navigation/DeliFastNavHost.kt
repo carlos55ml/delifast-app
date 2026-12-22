@@ -130,6 +130,9 @@ fun DeliFastNavHost(
                 CarritoScreen(
                     onAtras = { navController.popBackStack() },
                     onNuevaDireccion = { navController.navigate(RutaDireccion()) },
+                    onEditarLinea = { negocioId, linea ->
+                        navController.navigate(RutaProducto(negocioId, linea.producto.id, linea.clave))
+                    },
                     onPedidoRealizado = { pedidoId ->
                         navController.navigate(RutaSeguimiento(pedidoId)) {
                             popUpTo(RutaInicio) // "atrás" desde el seguimiento vuelve a Inicio

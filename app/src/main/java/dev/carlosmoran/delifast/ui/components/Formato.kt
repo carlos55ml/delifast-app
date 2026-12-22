@@ -31,3 +31,16 @@ fun String.comoFecha(): String = runCatching {
 fun String.horaMasMinutos(minutos: Int): String = runCatching {
     Instant.parse(this).plusSeconds(minutos * 60L).atZone(ZoneId.systemDefault()).format(formatoHora)
 }.getOrDefault("--:--")
+
+/**
+ * Cambios de una línea de pedido (v0.19.0): "Sin cebolla · + Bacon (1,00 €)".
+ * Null si la línea no tiene cambios.
+ */
+fun textoCambios(modificaciones: List<dev.carlosmoran.delifast.domain.model.Modificacion>): String? =
+    modificaciones.joinToString(" · ") {
+        if (it.tipo == dev.carlosmoran.delifast.domain.model.TipoModificacion.SIN) {
+            "Sin ${it.nombre.lowercase()}"
+        } else {
+            "+ ${it.nombre}" + if (it.precio > 0) " (${it.precio.comoEuros()})" else ""
+        }
+    }.ifEmpty { null }

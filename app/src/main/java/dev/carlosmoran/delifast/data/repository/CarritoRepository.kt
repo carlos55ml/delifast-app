@@ -1,5 +1,7 @@
 package dev.carlosmoran.delifast.data.repository
 
+import dev.carlosmoran.delifast.domain.model.Extra
+import dev.carlosmoran.delifast.domain.model.IngredienteBase
 import dev.carlosmoran.delifast.domain.model.Negocio
 import dev.carlosmoran.delifast.domain.model.Producto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,13 +12,29 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToLong
 
-/** Una línea del carrito: producto, cantidad y la nota opcional para el local. */
+/**
+ * Una línea del carrito: producto, cantidad, la nota opcional para el local y (v0.19.0) los
+ * ingredientes quitados y los extras añadidos. Dos líneas son la misma solo si coinciden
+ * producto, nota, lo quitado y los extras ([clave]).
+ */
 data class LineaCarrito(
     val producto: Producto,
     val cantidad: Int,
     val nota: String? = null,
+    val sin: List<IngredienteBase> = emptyList(),
+    val extras: List<Extra> = emptyList(),
 ) {
-    val importe: Double get() = producto.precio * cantidad
+    /** Precio de una unidad: el del producto más los extras (igual que lo calcula el backend). */
+    val precioUnidad: Double get() = (Math.round((producto.precio + extras.sumOf { it.precio }) * 100) / 100.0)
+    val importe: Double get() = precioUnidad * cantidad
+
+    val clave: String
+        get() = "${producto.id}|${sin.map { it.id }.sorted()}|${extras.map { it.id }.sorted()}|${nota.orEmpty()}"
+
+    /** "Sin cebolla", "+ Bacon (1,00 €)": lo que se enseña debajo del nombre. */
+    val cambios: List<String>
+        get() = sin.map { "Sin ${it.nombre.lowercase()}" } +
+            extras.map { "+ ${it.nombre} (${"%.2f".format(it.precio).replace('.', ',')} €)" }
 }
 
 /** El carrito entero. Solo puede tener productos de UN negocio (RF-07). */
@@ -52,18 +70,48 @@ class CarritoRepository @Inject constructor() {
      * Añade un producto. Si el carrito tenía productos de OTRO negocio, se vacía
      * primero (la pantalla avisa antes al cliente con [esDeOtroNegocio]).
      */
-    fun anadir(negocio: Negocio, producto: Producto, cantidad: Int, nota: String?) {
+    fun anadir(
+        negocio: Negocio,
+        producto: Producto,
+        cantidad: Int,
+        nota: String?,
+        sin: List<IngredienteBase> = emptyList(),
+        extras: List<Extra> = emptyList(),
+    ) {
+        val nueva = LineaCarrito(producto, cantidad, nota?.takeIf { it.isNotBlank() }, sin, extras)
         _carrito.update { actual ->
             val base = if (actual.negocio?.id == negocio.id) actual else Carrito(negocio = negocio)
-            val existente = base.lineas.find { it.producto.id == producto.id && it.nota == nota }
-            val lineas = if (existente != null) {
-                base.lineas.map { if (it === existente) it.copy(cantidad = it.cantidad + cantidad) else it }
-            } else {
-                base.lineas + LineaCarrito(producto, cantidad, nota?.takeIf { it.isNotBlank() })
-            }
-            base.copy(lineas = lineas)
+            base.copy(lineas = juntar(base.lineas, nueva))
         }
     }
+
+    /**
+     * Sustituye la línea [clave] (editada desde el carrito) por otra. Si la nueva queda igual
+     * que otra línea que ya había, se suman.
+     */
+    fun reemplazar(clave: String, nueva: LineaCarrito) {
+        _carrito.update { actual ->
+            val i = actual.lineas.indexOfFirst { it.clave == clave }
+            if (i < 0) return@update actual
+            val sinLaVieja = actual.lineas.toMutableList().apply { removeAt(i) }
+            val igual = sinLaVieja.indexOfFirst { it.clave == nueva.clave }
+            val lineas = if (igual >= 0) {
+                sinLaVieja.mapIndexed { j, l -> if (j == igual) l.copy(cantidad = l.cantidad + nueva.cantidad) else l }
+            } else {
+                sinLaVieja.toMutableList().apply { add(i, nueva) } // en el mismo sitio
+            }
+            actual.copy(lineas = lineas)
+        }
+    }
+
+    fun linea(clave: String): LineaCarrito? = _carrito.value.lineas.find { it.clave == clave }
+
+    private fun juntar(lineas: List<LineaCarrito>, nueva: LineaCarrito): List<LineaCarrito> =
+        if (lineas.any { it.clave == nueva.clave }) {
+            lineas.map { if (it.clave == nueva.clave) it.copy(cantidad = it.cantidad + nueva.cantidad) else it }
+        } else {
+            lineas + nueva
+        }
 
     fun esDeOtroNegocio(negocioId: Long): Boolean {
         val actual = _carrito.value

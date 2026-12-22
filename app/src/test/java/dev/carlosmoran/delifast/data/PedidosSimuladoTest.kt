@@ -1,5 +1,6 @@
 package dev.carlosmoran.delifast.data
 
+import dev.carlosmoran.delifast.domain.model.TipoModificacion
 import dev.carlosmoran.delifast.data.mock.ErrorSimulado
 import dev.carlosmoran.delifast.data.mock.PedidosSimuladoRepository
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
@@ -64,6 +65,38 @@ class PedidosSimuladoTest {
     fun `rechaza productos de otra carta`() {
         assertThrows(ErrorSimulado::class.java) {
             runTest { repositorio.crearPedido(pedido(1, 10L to 2)) } // la margarita es de la pizzería
+        }
+    }
+
+    // --- Ingredientes y extras (v0.19.0): ids del simulador (Cebolla 103, Bacon 110, Jalapeños 112 agotado) ---
+
+    private fun personalizado(vararg lineas: NuevaLinea) = NuevoPedido(1, 1, MetodoPago.EFECTIVO, lineas = lineas.toList())
+
+    @Test
+    fun `suma los extras al precio y copia los cambios`() = runTest {
+        val creado = repositorio.crearPedido(
+            personalizado(
+                NuevaLinea(1, 1, sin = listOf(103), extras = listOf(110)),
+                NuevaLinea(1, 1),
+                NuevaLinea(1, 1, sin = listOf(103), extras = listOf(110)),
+            ),
+        )
+
+        assertEquals(2, creado.lineas.size)
+        val conCambios = creado.lineas.first { it.modificaciones.isNotEmpty() }
+        assertEquals(2, conCambios.cantidad)
+        assertEquals(9.50, conCambios.precioUnitario, 0.001)
+        assertEquals(listOf(TipoModificacion.SIN, TipoModificacion.EXTRA), conCambios.modificaciones.map { it.tipo })
+        assertEquals(27.50, creado.subtotal, 0.001)
+    }
+
+    @Test
+    fun `rechaza un extra agotado o que el producto no ofrece`() {
+        assertThrows(ErrorSimulado::class.java) {
+            runTest { repositorio.crearPedido(personalizado(NuevaLinea(1, 2, extras = listOf(112)))) }
+        }
+        assertThrows(ErrorSimulado::class.java) {
+            runTest { repositorio.crearPedido(personalizado(NuevaLinea(1, 2, sin = listOf(110)))) }
         }
     }
 }

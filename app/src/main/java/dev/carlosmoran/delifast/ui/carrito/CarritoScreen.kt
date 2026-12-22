@@ -53,6 +53,8 @@ fun CarritoScreen(
     onAtras: () -> Unit,
     onNuevaDireccion: () -> Unit,
     onPedidoRealizado: (pedidoId: Long) -> Unit,
+    /** Tocar una línea vuelve a la ficha del producto para editarla (06c). */
+    onEditarLinea: (negocioId: Long, linea: LineaCarrito) -> Unit,
     viewModel: CarritoViewModel = hiltViewModel(),
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -77,6 +79,7 @@ fun CarritoScreen(
                 onMetodoPago = viewModel::onMetodoPago,
                 onDireccion = viewModel::onDireccion,
                 onNuevaDireccion = onNuevaDireccion,
+                onEditar = { linea -> estado.carrito.negocio?.let { onEditarLinea(it.id, linea) } },
                 onPedir = viewModel::realizarPedido,
             )
         }
@@ -91,6 +94,7 @@ private fun ContenidoCarrito(
     onDireccion: (Long) -> Unit,
     onNuevaDireccion: () -> Unit,
     onPedir: () -> Unit,
+    onEditar: (LineaCarrito) -> Unit = {},
 ) {
     val carrito = estado.carrito
     LazyColumn(
@@ -104,8 +108,13 @@ private fun ContenidoCarrito(
                 Text(carrito.negocio?.nombre.orEmpty(), style = MaterialTheme.typography.titleMedium)
             }
         }
-        items(carrito.lineas) { linea ->
-            TarjetaLinea(linea, onMenos = { onCantidad(linea, -1) }, onMas = { onCantidad(linea, +1) })
+        items(carrito.lineas, key = { it.clave }) { linea ->
+            TarjetaLinea(
+                linea,
+                onMenos = { onCantidad(linea, -1) },
+                onMas = { onCantidad(linea, +1) },
+                onEditar = { onEditar(linea) },
+            )
         }
         item { Resumen(carrito) }
 
@@ -166,8 +175,9 @@ private fun ContenidoCarrito(
 }
 
 @Composable
-private fun TarjetaLinea(linea: LineaCarrito, onMenos: () -> Unit, onMas: () -> Unit) {
+private fun TarjetaLinea(linea: LineaCarrito, onMenos: () -> Unit, onMas: () -> Unit, onEditar: () -> Unit) {
     Card(
+        onClick = onEditar,
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -177,6 +187,10 @@ private fun TarjetaLinea(linea: LineaCarrito, onMenos: () -> Unit, onMas: () -> 
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(linea.producto.nombre, style = MaterialTheme.typography.titleSmall)
+                // 06c: lo quitado y los extras, uno por renglón ("Sin cebolla", "+ Bacon (1,00 €)").
+                linea.cambios.forEach {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 linea.nota?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
