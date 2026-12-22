@@ -216,14 +216,16 @@ class PedidosSimuladoRepository : PedidosRepository {
         return incidencias.filter { it.pedidoId == pedidoId }
     }
 
-    /** Mismas reglas que POST /pedidos/{id}/incidencias en el backend (v0.15.0). */
+    /** Mismas reglas que POST /pedidos/{id}/incidencias en el backend (v0.18.0). */
     override suspend fun comunicarIncidencia(pedidoId: Long, incidencia: NuevaIncidencia): Incidencia {
         delay(ESPERA_RED)
         val pedido = pedidos.firstOrNull { it.id == pedidoId } ?: throw ErrorSimulado("No se ha encontrado el pedido.")
         if (incidencia.tipo !in TipoIncidencia.DEL_CLIENTE) {
             throw ErrorSimulado("Ese tipo de incidencia solo lo puede comunicar el repartidor")
         }
-        if (pedido.estado == EstadoPedido.RECHAZADO || pedido.estado == EstadoPedido.CANCELADO) {
+        if (pedido.estado == EstadoPedido.ENTREGADO || pedido.estado == EstadoPedido.RECHAZADO ||
+            pedido.estado == EstadoPedido.CANCELADO
+        ) {
             throw ErrorSimulado("El pedido está ${pedido.estado.name.lowercase()} y ya no admite incidencias")
         }
         if ((incidencia.descripcion?.length ?: 0) > 500) throw ErrorSimulado("descripcion: máximo 500 caracteres")

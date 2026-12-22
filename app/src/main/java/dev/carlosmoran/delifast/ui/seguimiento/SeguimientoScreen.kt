@@ -228,9 +228,12 @@ private fun TarjetaResumen(pedido: Pedido) {
     }
 }
 
-/** Un pedido rechazado o cancelado ya no admite incidencias (el backend responde 422). */
+/**
+ * Un pedido entregado, rechazado o cancelado ya no admite incidencias (el backend responde 422, v0.18.0):
+ * el botón desaparece, pero las ya comunicadas se siguen viendo.
+ */
 private val EstadoPedido.admiteIncidencias: Boolean
-    get() = this != EstadoPedido.RECHAZADO && this != EstadoPedido.CANCELADO
+    get() = this != EstadoPedido.ENTREGADO && this != EstadoPedido.RECHAZADO && this != EstadoPedido.CANCELADO
 
 @Composable
 private fun SeccionIncidencias(

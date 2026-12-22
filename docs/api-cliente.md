@@ -28,7 +28,7 @@ igual sin API (y tiene tests en `PedidosSimuladoTest`):
 - `tiempoEstimadoMin` es nulo hasta que el negocio acepta el pedido.
 - `lineas[].productoId` puede ser nulo si el producto se borró después.
 - `POST /pedidos/{id}/incidencias` → 422 si el tipo es del repartidor (`CLIENTE_AUSENTE`,
-  `DIRECCION_INCORRECTA`) o el pedido está RECHAZADO o CANCELADO. Sin descripción, se guarda el
+  `DIRECCION_INCORRECTA`) o el pedido está ENTREGADO (v0.18.0), RECHAZADO o CANCELADO, sin guardar nada. Sin descripción, se guarda el
   nombre del tipo. `GET` solo devuelve las del propio cliente, de la más antigua a la más reciente.
 - `DatosDireccion`: alias 1-40, calle 1-200, código postal de 5 dígitos, indicaciones hasta 200.
 
