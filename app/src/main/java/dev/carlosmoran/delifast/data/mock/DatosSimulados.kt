@@ -4,6 +4,8 @@ import dev.carlosmoran.delifast.domain.model.Carta
 import dev.carlosmoran.delifast.domain.model.Categoria
 import dev.carlosmoran.delifast.domain.model.Direccion
 import dev.carlosmoran.delifast.domain.model.Extra
+import dev.carlosmoran.delifast.domain.model.GrupoOpciones
+import dev.carlosmoran.delifast.domain.model.OpcionGrupo
 import dev.carlosmoran.delifast.domain.model.IngredienteBase
 import dev.carlosmoran.delifast.domain.model.Localidad
 import dev.carlosmoran.delifast.domain.model.Negocio
@@ -79,6 +81,27 @@ object DatosSimulados {
     private val HUEVO_FRITO = Extra(111, "Huevo frito", 0.8)
     private val JALAPENOS = Extra(112, "Jalapeños", 0.6, disponible = false)
 
+    // Grupos de opciones (v0.20.0): elegir de una lista. Ids de ingrediente del catálogo de cada negocio.
+    private val INGREDIENTE_PIZZA = GrupoOpciones(
+        201, "Ingrediente", minimo = 1, maximo = 1,
+        opciones = listOf(
+            OpcionGrupo(301, "Champiñones"), OpcionGrupo(302, "Jamón york"),
+            OpcionGrupo(303, "Atún", suplemento = 0.5), OpcionGrupo(304, "Anchoas", suplemento = 0.5, disponible = false),
+        ),
+    )
+    private val SALSA_KEBAB = GrupoOpciones(
+        202, "Salsa", minimo = 1, maximo = 1,
+        opciones = listOf(OpcionGrupo(311, "Yogur"), OpcionGrupo(312, "Picante"), OpcionGrupo(313, "Ajo")),
+    )
+    private val CARNE_DURUM = GrupoOpciones(
+        203, "Carne", minimo = 1, maximo = 1,
+        opciones = listOf(OpcionGrupo(321, "Pollo"), OpcionGrupo(322, "Ternera", suplemento = 1.0), OpcionGrupo(323, "Mixta")),
+    )
+    private val TOPPINGS_DURUM = GrupoOpciones(
+        204, "Toppings", minimo = 0, maximo = 2, gratis = 1,
+        opciones = listOf(OpcionGrupo(331, "Queso", suplemento = 0.7), OpcionGrupo(332, "Patatas", suplemento = 0.5), OpcionGrupo(333, "Jalapeños", suplemento = 0.6)),
+    )
+
     // Los id de producto son únicos en toda la app (como en la base de datos).
     private val cartas: Map<Long, List<Categoria>> = mapOf(
         1L to listOf(
@@ -111,7 +134,7 @@ object DatosSimulados {
         ),
         2L to listOf(
             Categoria(4, "Pizzas", listOf(
-                Producto(10, "Margarita", "Tomate, mozzarella y albahaca", 9.0),
+                Producto(10, "Margarita", "Tomate, mozzarella y albahaca", 9.0, grupos = listOf(INGREDIENTE_PIZZA)),
                 Producto(11, "Barbacoa", "Carne picada, bacon, cebolla y salsa barbacoa", 11.5),
                 Producto(12, "Cuatro quesos", "Mozzarella, gorgonzola, parmesano y cabra", 11.0),
             )),
@@ -121,8 +144,8 @@ object DatosSimulados {
         ),
         3L to listOf(
             Categoria(6, "Kebab", listOf(
-                Producto(20, "Kebab de pollo", "Pan de pita, pollo, ensalada y salsa de yogur", 6.0),
-                Producto(21, "Durum mixto", "Pollo y ternera enrollado en tortilla", 7.0),
+                Producto(20, "Kebab de pollo", "Pan de pita, pollo, ensalada y la salsa que elijas", 6.0, grupos = listOf(SALSA_KEBAB)),
+                Producto(21, "Durum", "Tu carne enrollada en tortilla", 7.0, grupos = listOf(CARNE_DURUM, SALSA_KEBAB, TOPPINGS_DURUM)),
                 Producto(22, "Falafel", "6 unidades con hummus", 5.5),
             )),
         ),

@@ -33,14 +33,17 @@ fun String.horaMasMinutos(minutos: Int): String = runCatching {
 }.getOrDefault("--:--")
 
 /**
- * Cambios de una línea de pedido (v0.19.0): "Sin cebolla · + Bacon (1,00 €)".
+ * Cambios de una línea de pedido: "Carne: Pollo · Sin cebolla · + Bacon (1,00 €)". Un tipo
+ * desconocido (de una versión futura) no se muestra.
  * Null si la línea no tiene cambios.
  */
 fun textoCambios(modificaciones: List<dev.carlosmoran.delifast.domain.model.Modificacion>): String? =
-    modificaciones.joinToString(" · ") {
-        if (it.tipo == dev.carlosmoran.delifast.domain.model.TipoModificacion.SIN) {
-            "Sin ${it.nombre.lowercase()}"
-        } else {
-            "+ ${it.nombre}" + if (it.precio > 0) " (${it.precio.comoEuros()})" else ""
+    modificaciones.mapNotNull {
+        val precio = if (it.precio > 0) " (${it.precio.comoEuros()})" else ""
+        when (it.tipo) {
+            dev.carlosmoran.delifast.domain.model.TipoModificacion.OPCION -> "${it.grupo.orEmpty()}: ${it.nombre}$precio"
+            dev.carlosmoran.delifast.domain.model.TipoModificacion.SIN -> "Sin ${it.nombre.lowercase()}"
+            dev.carlosmoran.delifast.domain.model.TipoModificacion.EXTRA -> "+ ${it.nombre}$precio"
+            dev.carlosmoran.delifast.domain.model.TipoModificacion.DESCONOCIDO -> null
         }
-    }.ifEmpty { null }
+    }.joinToString(" · ").ifEmpty { null }

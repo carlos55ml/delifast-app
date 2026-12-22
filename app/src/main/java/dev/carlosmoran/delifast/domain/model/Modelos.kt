@@ -94,9 +94,56 @@ data class Producto(
     val ingredientes: List<IngredienteBase> = emptyList(),
     /** (v0.19.0) Extras que se añaden pagando su precio. */
     val extras: List<Extra> = emptyList(),
+    /** (v0.20.0) Listas de las que se elige: la carne, la salsa… En el orden en que se muestran. */
+    val grupos: List<GrupoOpciones> = emptyList(),
 ) {
-    val personalizable: Boolean get() = ingredientes.isNotEmpty() || extras.isNotEmpty()
+    val personalizable: Boolean get() = ingredientes.isNotEmpty() || extras.isNotEmpty() || grupos.isNotEmpty()
 }
+
+/**
+ * (v0.20.0) Contrato: GrupoDeProducto. Se eligen entre [minimo] y [maximo] opciones
+ * (1 y 1 = "Elige 1 · obligatorio"; minimo 0 = opcional). Las [gratis] más caras de las
+ * elegidas no pagan su suplemento.
+ */
+@Serializable
+data class GrupoOpciones(
+    val id: Long,
+    val nombre: String,
+    val minimo: Int = 1,
+    val maximo: Int = 1,
+    val gratis: Int = 0,
+    val opciones: List<OpcionGrupo> = emptyList(),
+) {
+    /** Un solo círculo a elegir (radio) en vez de casillas. */
+    val eligeUna: Boolean get() = maximo == 1
+
+    /** "Elige 1 · obligatorio", "Elige 1 · opcional", "Hasta 2 · 1 gratis"… */
+    val regla: String
+        get() {
+            val base = when {
+                maximo == 1 -> if (minimo == 1) "Elige 1 · obligatorio" else "Elige 1 · opcional"
+                minimo == maximo -> "Elige $maximo"
+                minimo == 0 -> "Hasta $maximo"
+                else -> "De $minimo a $maximo"
+            }
+            return if (gratis > 0) "$base · $gratis gratis" else base
+        }
+
+    /** Lo que se paga por cada opción elegida: las [gratis] más caras van a 0. */
+    fun precios(elegidas: List<OpcionGrupo>): Map<Long, Double> {
+        val gratisIds = elegidas.sortedByDescending { it.suplemento }.take(gratis).map { it.ingredienteId }.toSet()
+        return elegidas.associate { it.ingredienteId to if (it.ingredienteId in gratisIds) 0.0 else it.suplemento }
+    }
+}
+
+/** (v0.20.0) Contrato: OpcionDeGrupo. Una agotada se ve pero no se puede elegir. */
+@Serializable
+data class OpcionGrupo(
+    val ingredienteId: Long,
+    val nombre: String,
+    val suplemento: Double = 0.0,
+    val disponible: Boolean = true,
+)
 
 /** Contrato: CartaClienteIngredienteBase. */
 @Serializable
@@ -111,18 +158,24 @@ data class Extra(
     val disponible: Boolean = true,
 )
 
+/**
+ * OPCION (v0.20.0) = lo elegido en un grupo. DESCONOCIDO recoge cualquier tipo que añada una
+ * versión futura del backend (Json con coerceInputValues): no se muestra.
+ */
 @Serializable
-enum class TipoModificacion { SIN, EXTRA }
+enum class TipoModificacion { SIN, EXTRA, OPCION, DESCONOCIDO }
 
 /** (v0.19.0) Cambio de una línea, copiado al hacer el pedido. Contrato: Modificacion. */
 @Serializable
 data class Modificacion(
-    val tipo: TipoModificacion,
+    val tipo: TipoModificacion = TipoModificacion.DESCONOCIDO,
     /** Nulo si el ingrediente se borró después. */
     val ingredienteId: Long? = null,
     val nombre: String,
-    /** 0 en SIN; en EXTRA ya está sumado en precioUnitario. */
+    /** 0 en SIN; en EXTRA y OPCION ya está sumado en precioUnitario. */
     val precio: Double = 0.0,
+    /** (v0.20.0) En OPCION, el nombre del grupo ("Carne"). */
+    val grupo: String? = null,
 )
 
 @Serializable
@@ -153,7 +206,7 @@ data class LineaPedido(
     /** Incluye los extras (v0.19.0). */
     val precioUnitario: Double,
     val cantidad: Int,
-    /** (v0.19.0) Primero lo quitado y después los extras. */
+    /** Primero las opciones (v0.20.0), luego lo quitado y después los extras (v0.19.0). */
     val modificaciones: List<Modificacion> = emptyList(),
 )
 
@@ -199,14 +252,22 @@ data class NuevoPedido(
     val lineas: List<NuevaLinea>,
 )
 
-/** Una línea al pedir. `sin` y `extras` (v0.19.0) son ids de ingredientes; nulos = sin cambios. */
+/**
+ * Una línea al pedir. `sin` y `extras` (v0.19.0) son ids de ingredientes; `opciones` (v0.20.0),
+ * lo elegido en cada grupo. Nulos = sin cambios.
+ */
 @Serializable
 data class NuevaLinea(
     val productoId: Long,
     val cantidad: Int,
     val sin: List<Long>? = null,
     val extras: List<Long>? = null,
+    val opciones: List<NuevaOpcion>? = null,
 )
+
+/** (v0.20.0) Contrato: NuevoPedidoOpcion. */
+@Serializable
+data class NuevaOpcion(val grupoId: Long, val ingredienteIds: List<Long>)
 
 // ----- Incidencias del cliente (RF-12, contrato v0.15.0) -----
 

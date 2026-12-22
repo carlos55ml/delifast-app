@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,6 +77,7 @@ fun ProductoScreen(
             onNota = viewModel::onNota,
             onIngrediente = viewModel::alternarIngrediente,
             onExtra = viewModel::alternarExtra,
+            onOpcion = viewModel::alternarOpcion,
             onAnadir = viewModel::anadir,
         )
     }
@@ -100,6 +102,7 @@ private fun ContenidoProducto(
     onNota: (String) -> Unit,
     onIngrediente: (Long) -> Unit,
     onExtra: (Long) -> Unit,
+    onOpcion: (grupoId: Long, ingredienteId: Long) -> Unit,
     onAnadir: () -> Unit,
 ) {
     val producto = estado.producto ?: return
@@ -132,6 +135,39 @@ private fun ContenidoProducto(
                 producto.descripcion?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                // 05d/05e (v0.20.0): grupos de opciones antes que los ingredientes.
+                producto.grupos.forEach { grupo ->
+                    val elegidas = estado.elecciones[grupo.id].orEmpty()
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(grupo.nombre, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(
+                            grupo.regla,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (grupo.minimo > 0 && elegidas.size < grupo.minimo) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    grupo.opciones.forEach { opcion ->
+                        val marcada = opcion.ingredienteId in elegidas
+                        val lleno = !grupo.eligeUna && !marcada && elegidas.size >= grupo.maximo
+                        FilaCasilla(
+                            texto = opcion.nombre,
+                            marcada = marcada,
+                            circulo = grupo.eligeUna,
+                            derecha = when {
+                                !opcion.disponible -> "Agotado"
+                                opcion.suplemento > 0 -> "+${opcion.suplemento.comoEuros()}"
+                                else -> null
+                            },
+                            habilitada = opcion.disponible && !lleno,
+                            onCambio = { onOpcion(grupo.id, opcion.ingredienteId) },
+                        )
+                    }
                 }
                 if (producto.ingredientes.isNotEmpty()) {
                     Spacer(Modifier.height(20.dp))
@@ -171,7 +207,7 @@ private fun ContenidoProducto(
                     onValorCambia = onNota,
                     marcador = "Ej.: sin cebolla",
                 )
-                if (!estado.puedeAnadir) {
+                if (!estado.puedeAnadir && estado.faltaGrupo == null) {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         if (!producto.disponible) "Este producto está agotado." else "El local está cerrado ahora mismo.",
@@ -188,8 +224,13 @@ private fun ContenidoProducto(
         ) {
             SelectorCantidad(estado.cantidad, onMenos = onMenos, onMas = onMas)
             Spacer(Modifier.width(16.dp))
+            val falta = estado.faltaGrupo
             BotonPrincipal(
-                texto = "${if (estado.editando) "Guardar" else "Añadir"} · ${estado.importe.comoEuros()}",
+                texto = if (falta != null && producto.disponible) {
+                    "Elige ${falta.nombre.lowercase()}"
+                } else {
+                    "${if (estado.editando) "Guardar" else "Añadir"} · ${estado.importe.comoEuros()}"
+                },
                 onClick = onAnadir,
                 habilitado = estado.puedeAnadir,
                 modifier = Modifier.weight(1f),
@@ -198,12 +239,16 @@ private fun ContenidoProducto(
     }
 }
 
-/** Casilla de 05c: toda la fila se puede tocar. Un extra agotado se ve atenuado y no se marca. */
+/**
+ * Casilla de 05c (o círculo de 05d si [circulo]): toda la fila se puede tocar. Una opción
+ * agotada se ve atenuada y no se marca.
+ */
 @Composable
 private fun FilaCasilla(
     texto: String,
     marcada: Boolean,
     onCambio: () -> Unit,
+    circulo: Boolean = false,
     tachado: Boolean = false,
     derecha: String? = null,
     habilitada: Boolean = true,
@@ -211,13 +256,17 @@ private fun FilaCasilla(
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(value = marcada, enabled = habilitada, role = Role.Checkbox, onValueChange = { onCambio() })
+            .toggleable(value = marcada, enabled = habilitada, role = if (circulo) Role.RadioButton else Role.Checkbox, onValueChange = { onCambio() })
             .alpha(if (habilitada) 1f else 0.45f)
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // onCheckedChange = null: la fila entera hace de casilla (mejor para TalkBack y el dedo).
-        Checkbox(checked = marcada, onCheckedChange = null, enabled = habilitada, modifier = Modifier.padding(12.dp))
+        if (circulo) {
+            RadioButton(selected = marcada, onClick = null, enabled = habilitada, modifier = Modifier.padding(12.dp))
+        } else {
+            Checkbox(checked = marcada, onCheckedChange = null, enabled = habilitada, modifier = Modifier.padding(12.dp))
+        }
         Text(
             texto,
             style = MaterialTheme.typography.bodyLarge,
@@ -241,7 +290,7 @@ private fun ProductoPreview() {
                 negocio = DatosSimulados.hamburgueseria,
                 producto = DatosSimulados.producto(1),
             ),
-            onAtras = {}, onMas = {}, onMenos = {}, onNota = {}, onIngrediente = {}, onExtra = {}, onAnadir = {},
+            onAtras = {}, onMas = {}, onMenos = {}, onNota = {}, onIngrediente = {}, onExtra = {}, onOpcion = { _, _ -> }, onAnadir = {},
         )
     }
 }

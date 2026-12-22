@@ -1,6 +1,6 @@
 # API que usa la app de cliente
 
-El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.19.0**), que es la fuente de
+El contrato está en `DeliFast_Backend/docs/api/openapi.yaml` (**v0.20.0**), que es la fuente de
 verdad. La app lo sigue en `data/remote/DeliFastApi.kt` y los modelos en `domain/model/Modelos.kt`.
 
 | Método | Ruta | Sesión | Esquema | RF |
@@ -32,6 +32,15 @@ igual sin API (y tiene tests en `PedidosSimuladoTest`):
   50 unidades es por producto. `precioUnitario` = precio del producto + extras, y cada línea del
   pedido trae `modificaciones` (`SIN`/`EXTRA`, nombre, precio). En el carrito, dos líneas son la
   misma si coinciden producto, nota, lo quitado y los extras.
+- Grupos de opciones (v0.20.0): cada producto trae `grupos` (`id`, `nombre`, `minimo`, `maximo`,
+  `gratis`, `opciones` con `ingredienteId`, `nombre`, `suplemento`, `disponible`), en el orden en
+  que se muestran. Con `maximo` 1 se pinta como círculos (05d); si no, casillas. Cada línea de
+  `NuevoPedido` admite `opciones: [{grupoId, ingredienteIds}]`; 422 si falta un grupo obligatorio,
+  se pasa del máximo, la opción no es del grupo o está agotada. Las `gratis` más caras de cada
+  grupo no pagan su suplemento. Lo elegido llega en `modificaciones` con tipo `OPCION` y `grupo`,
+  antes que SIN y EXTRA, y se muestra como "Carne: Pollo". La app lee con `coerceInputValues`: un
+  tipo de modificación desconocido pasa a `DESCONOCIDO` y no se muestra. El "+" de la carta abre
+  el detalle si el producto tiene un grupo obligatorio.
 - `tiempoEstimadoMin` es nulo hasta que el negocio acepta el pedido.
 - `lineas[].productoId` puede ser nulo si el producto se borró después.
 - `POST /pedidos/{id}/incidencias` → 422 si el tipo es del repartidor (`CLIENTE_AUSENTE`,

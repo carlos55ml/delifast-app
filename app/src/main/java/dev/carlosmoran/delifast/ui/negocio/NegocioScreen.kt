@@ -183,7 +183,8 @@ private fun ContenidoCarta(
                     TarjetaProducto(
                         producto = producto,
                         onClick = { onProducto(producto) },
-                        onAnadir = { onAnadir(producto) },
+                        // Con un grupo obligatorio (elegir la salsa…) el "+" abre el detalle para elegir.
+                        onAnadir = { if (producto.grupos.any { it.minimo > 0 }) onProducto(producto) else onAnadir(producto) },
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
                     )
                 }

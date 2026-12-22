@@ -12,6 +12,7 @@ import dev.carlosmoran.delifast.data.repository.PerfilRepository
 import dev.carlosmoran.delifast.domain.model.Direccion
 import dev.carlosmoran.delifast.domain.model.MetodoPago
 import dev.carlosmoran.delifast.domain.model.NuevaLinea
+import dev.carlosmoran.delifast.domain.model.NuevaOpcion
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -113,6 +114,7 @@ class CarritoViewModel @Inject constructor(
                     cantidad = l.cantidad,
                     sin = l.sin.map { it.id }.ifEmpty { null },
                     extras = l.extras.map { it.id }.ifEmpty { null },
+                    opciones = l.opciones.map { (grupoId, ids) -> NuevaOpcion(grupoId, ids) }.ifEmpty { null },
                 )
             },
         )

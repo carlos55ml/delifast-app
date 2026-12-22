@@ -141,9 +141,15 @@ class PedidosSimuladoRepository : PedidosRepository {
             }
         }
         val lineas = pedido.lineas
-            .groupBy { Triple(it.productoId, it.sin.orEmpty().toSet(), it.extras.orEmpty().toSet()) }
+            .groupBy {
+                val opciones = it.opciones.orEmpty().groupBy { o -> o.grupoId }.mapValues { (_, l) -> l.flatMap { o -> o.ingredienteIds }.toSet() }
+                listOf(it.productoId, it.sin.orEmpty().toSet(), it.extras.orEmpty().toSet(), opciones)
+            }
             .map { (clave, repetidas) ->
-                val (productoId, sin, extras) = clave
+                val productoId = clave[0] as Long
+                @Suppress("UNCHECKED_CAST") val sin = clave[1] as Set<Long>
+                @Suppress("UNCHECKED_CAST") val extras = clave[2] as Set<Long>
+                @Suppress("UNCHECKED_CAST") val elegidas = clave[3] as Map<Long, Set<Long>>
                 val producto = productosCarta.find { it.id == productoId }
                     ?: throw ErrorSimulado("Un producto ya no está en la carta.")
                 if (!producto.disponible) throw ErrorSimulado("${producto.nombre} está agotado.")
@@ -157,8 +163,29 @@ class PedidosSimuladoRepository : PedidosRepository {
                         ?: throw ErrorSimulado("${producto.nombre} no ofrece ese extra.")
                     if (!extra.disponible) throw ErrorSimulado("El extra ${extra.nombre} está agotado.")
                 }
-                // Copia de los cambios en el orden del producto: lo quitado y después los extras.
-                val modificaciones = producto.ingredientes.filter { it.id in sin }
+                // Opciones (v0.20.0), como CestaPedido: mínimo, máximo, del grupo y sin agotar.
+                elegidas.keys.forEach { grupoId ->
+                    if (producto.grupos.none { it.id == grupoId }) throw ErrorSimulado("${producto.nombre} no tiene ese grupo de opciones.")
+                }
+                val opciones = producto.grupos.flatMap { g ->
+                    val ids = elegidas[g.id].orEmpty()
+                    if (ids.size < g.minimo) {
+                        throw ErrorSimulado(
+                            if (g.minimo == 1) "Elige ${g.nombre.lowercase()} para ${producto.nombre}."
+                            else "Elige al menos ${g.minimo} en ${g.nombre.lowercase()} para ${producto.nombre}.",
+                        )
+                    }
+                    if (ids.size > g.maximo) throw ErrorSimulado("En ${g.nombre.lowercase()} se pueden elegir como mucho ${g.maximo}.")
+                    ids.forEach { id ->
+                        val o = g.opciones.find { it.ingredienteId == id } ?: throw ErrorSimulado("${g.nombre} no tiene esa opción.")
+                        if (!o.disponible) throw ErrorSimulado("${o.nombre} está agotado.")
+                    }
+                    val elegidasGrupo = g.opciones.filter { it.ingredienteId in ids }
+                    val precios = g.precios(elegidasGrupo)
+                    elegidasGrupo.map { Modificacion(TipoModificacion.OPCION, it.ingredienteId, it.nombre, precios[it.ingredienteId] ?: 0.0, grupo = g.nombre) }
+                }
+                // Copia de los cambios en el orden del producto: opciones, lo quitado y los extras.
+                val modificaciones = opciones + producto.ingredientes.filter { it.id in sin }
                     .map { Modificacion(TipoModificacion.SIN, it.id, it.nombre, 0.0) } +
                     producto.extras.filter { it.id in extras }
                         .map { Modificacion(TipoModificacion.EXTRA, it.id, it.nombre, it.precio) }

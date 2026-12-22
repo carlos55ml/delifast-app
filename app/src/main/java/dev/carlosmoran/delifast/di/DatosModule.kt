@@ -69,6 +69,7 @@ object DatosModule {
         val json = Json {
             ignoreUnknownKeys = true   // si el backend añade campos nuevos, no rompe la app
             explicitNulls = false
+            coerceInputValues = true   // un tipo de enum nuevo (p. ej. de modificación) toma el valor por defecto
         }
         val cliente = OkHttpClient.Builder()
             .addInterceptor(TokenInterceptor(auth))

@@ -6,6 +6,7 @@ import dev.carlosmoran.delifast.data.mock.PedidosSimuladoRepository
 import dev.carlosmoran.delifast.domain.model.EstadoPedido
 import dev.carlosmoran.delifast.domain.model.MetodoPago
 import dev.carlosmoran.delifast.domain.model.NuevaLinea
+import dev.carlosmoran.delifast.domain.model.NuevaOpcion
 import dev.carlosmoran.delifast.domain.model.NuevoPedido
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -97,6 +98,43 @@ class PedidosSimuladoTest {
         }
         assertThrows(ErrorSimulado::class.java) {
             runTest { repositorio.crearPedido(personalizado(NuevaLinea(1, 2, sin = listOf(110)))) }
+        }
+    }
+
+    // --- Grupos de opciones (v0.20.0): Durum (21) del kebab (negocio 3, mínimo 8 €) ---
+
+    private fun delKebab(vararg lineas: NuevaLinea) = NuevoPedido(3, 1, MetodoPago.EFECTIVO, lineas = lineas.toList())
+
+    @Test
+    fun `cobra los suplementos menos los gratis y pone las opciones primero`() = runTest {
+        // 7,00 + Ternera 1,00 + Queso 0,70 (gratis, el más caro) + Patatas 0,50 = 8,50
+        val creado = repositorio.crearPedido(
+            delKebab(
+                NuevaLinea(
+                    21, 1,
+                    opciones = listOf(NuevaOpcion(203, listOf(322)), NuevaOpcion(202, listOf(311)), NuevaOpcion(204, listOf(332, 331))),
+                ),
+            ),
+        )
+
+        val linea = creado.lineas.single()
+        assertEquals(8.50, linea.precioUnitario, 0.001)
+        assertEquals(listOf("Carne", "Salsa", "Toppings", "Toppings"), linea.modificaciones.map { it.grupo })
+        assertEquals(listOf("Ternera", "Yogur", "Queso", "Patatas"), linea.modificaciones.map { it.nombre })
+        assertEquals(0.0, linea.modificaciones[2].precio, 0.001)
+    }
+
+    @Test
+    fun `rechaza un grupo obligatorio sin elegir, de mas o una opcion ajena`() {
+        val carneYSalsa = listOf(NuevaOpcion(203, listOf(321)), NuevaOpcion(202, listOf(311)))
+        assertThrows(ErrorSimulado::class.java) {
+            runTest { repositorio.crearPedido(delKebab(NuevaLinea(21, 2, opciones = listOf(NuevaOpcion(203, listOf(321)))))) }
+        }
+        assertThrows(ErrorSimulado::class.java) {
+            runTest { repositorio.crearPedido(delKebab(NuevaLinea(21, 2, opciones = carneYSalsa + NuevaOpcion(204, listOf(331, 332, 333))))) }
+        }
+        assertThrows(ErrorSimulado::class.java) {
+            runTest { repositorio.crearPedido(delKebab(NuevaLinea(21, 2, opciones = listOf(NuevaOpcion(203, listOf(311)), NuevaOpcion(202, listOf(311)))))) }
         }
     }
 }

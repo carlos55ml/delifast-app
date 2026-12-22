@@ -1,6 +1,7 @@
 package dev.carlosmoran.delifast.data.repository
 
 import dev.carlosmoran.delifast.domain.model.Extra
+import dev.carlosmoran.delifast.domain.model.GrupoOpciones
 import dev.carlosmoran.delifast.domain.model.IngredienteBase
 import dev.carlosmoran.delifast.domain.model.Negocio
 import dev.carlosmoran.delifast.domain.model.Producto
@@ -13,9 +14,9 @@ import javax.inject.Singleton
 import kotlin.math.roundToLong
 
 /**
- * Una línea del carrito: producto, cantidad, la nota opcional para el local y (v0.19.0) los
- * ingredientes quitados y los extras añadidos. Dos líneas son la misma solo si coinciden
- * producto, nota, lo quitado y los extras ([clave]).
+ * Una línea del carrito: producto, cantidad, la nota opcional para el local, (v0.20.0) lo
+ * elegido en cada grupo de opciones y (v0.19.0) los ingredientes quitados y los extras
+ * añadidos. Dos líneas son la misma solo si coincide todo eso ([clave]).
  */
 data class LineaCarrito(
     val producto: Producto,
@@ -23,18 +24,34 @@ data class LineaCarrito(
     val nota: String? = null,
     val sin: List<IngredienteBase> = emptyList(),
     val extras: List<Extra> = emptyList(),
+    /** Id del grupo → ids de los ingredientes elegidos, en el orden del grupo. */
+    val opciones: Map<Long, List<Long>> = emptyMap(),
 ) {
-    /** Precio de una unidad: el del producto más los extras (igual que lo calcula el backend). */
-    val precioUnidad: Double get() = (Math.round((producto.precio + extras.sumOf { it.precio }) * 100) / 100.0)
+    /** Las opciones elegidas con lo que se paga por cada una (las "gratis" más caras, a 0). */
+    val opcionesElegidas: List<Triple<GrupoOpciones, String, Double>>
+        get() = producto.grupos.flatMap { g ->
+            val ids = opciones[g.id].orEmpty()
+            val elegidas = g.opciones.filter { it.ingredienteId in ids }
+            val precios = g.precios(elegidas)
+            elegidas.map { Triple(g, it.nombre, precios[it.ingredienteId] ?: 0.0) }
+        }
+
+    /** Precio de una unidad: producto + suplementos + extras (igual que lo calcula el backend). */
+    val precioUnidad: Double
+        get() = Math.round((producto.precio + opcionesElegidas.sumOf { it.third } + extras.sumOf { it.precio }) * 100) / 100.0
     val importe: Double get() = precioUnidad * cantidad
 
     val clave: String
-        get() = "${producto.id}|${sin.map { it.id }.sorted()}|${extras.map { it.id }.sorted()}|${nota.orEmpty()}"
+        get() = "${producto.id}|${opciones.filterValues { it.isNotEmpty() }.toSortedMap().mapValues { it.value.sorted() }}|" +
+            "${sin.map { it.id }.sorted()}|${extras.map { it.id }.sorted()}|${nota.orEmpty()}"
 
-    /** "Sin cebolla", "+ Bacon (1,00 €)": lo que se enseña debajo del nombre. */
+    /** "Carne: Pollo", "Sin cebolla", "+ Bacon (1,00 €)": lo que se enseña debajo del nombre. */
     val cambios: List<String>
-        get() = sin.map { "Sin ${it.nombre.lowercase()}" } +
-            extras.map { "+ ${it.nombre} (${"%.2f".format(it.precio).replace('.', ',')} €)" }
+        get() = opcionesElegidas.map { (g, nombre, precio) -> "${g.nombre}: $nombre" + if (precio > 0) " (${euros(precio)})" else "" } +
+            sin.map { "Sin ${it.nombre.lowercase()}" } +
+            extras.map { "+ ${it.nombre} (${euros(it.precio)})" }
+
+    private fun euros(n: Double) = "${"%.2f".format(n).replace('.', ',')} €"
 }
 
 /** El carrito entero. Solo puede tener productos de UN negocio (RF-07). */
@@ -77,8 +94,9 @@ class CarritoRepository @Inject constructor() {
         nota: String?,
         sin: List<IngredienteBase> = emptyList(),
         extras: List<Extra> = emptyList(),
+        opciones: Map<Long, List<Long>> = emptyMap(),
     ) {
-        val nueva = LineaCarrito(producto, cantidad, nota?.takeIf { it.isNotBlank() }, sin, extras)
+        val nueva = LineaCarrito(producto, cantidad, nota?.takeIf { it.isNotBlank() }, sin, extras, opciones)
         _carrito.update { actual ->
             val base = if (actual.negocio?.id == negocio.id) actual else Carrito(negocio = negocio)
             base.copy(lineas = juntar(base.lineas, nueva))

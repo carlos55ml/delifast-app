@@ -132,4 +132,23 @@ class CarritoRepositoryTest {
         assertEquals(2, lineas.size)
         assertEquals(3, lineas.first { it.producto.id == clasica.id }.cantidad)
     }
+
+    // --- Grupos de opciones (v0.20.0): Durum (21) del kebab ---
+
+    private val durum = DatosSimulados.producto(21)       // 7,00 €
+
+    @Test
+    fun `las opciones suman su suplemento salvo las gratis y separan lineas`() {
+        // Carne Ternera (+1,00) y Toppings Queso (0,70, gratis por ser el más caro) + Patatas (0,50)
+        carrito.anadir(DatosSimulados.kebab, durum, 1, null, opciones = mapOf(203L to listOf(322L), 204L to listOf(331L, 332L)))
+        carrito.anadir(DatosSimulados.kebab, durum, 1, null, opciones = mapOf(204L to listOf(332L, 331L), 203L to listOf(322L)))
+        carrito.anadir(DatosSimulados.kebab, durum, 1, null, opciones = mapOf(203L to listOf(321L)))
+
+        val lineas = carrito.carrito.value.lineas
+        assertEquals(2, lineas.size)
+        assertEquals(2, lineas[0].cantidad)
+        assertEquals(8.50, lineas[0].precioUnidad, 0.001)
+        assertEquals(listOf("Carne: Ternera (1,00 €)", "Toppings: Queso", "Toppings: Patatas (0,50 €)"), lineas[0].cambios)
+        assertEquals(7.0, lineas[1].precioUnidad, 0.001)
+    }
 }
